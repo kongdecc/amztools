@@ -1,5 +1,7 @@
 'use client'
 
+import VisitorCount from '@/components/VisitorCount'
+
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useSettings } from '@/components/SettingsProvider'
@@ -191,6 +193,7 @@ export default function SuggestClient({ initialNavItems, modules }: SuggestClien
           {settings.copyrightText || '© 2025 运营魔方 ToolBox. All rights reserved.'}
           <span className="mx-2">|</span>
           <a href="/privacy" className="hover:text-blue-600">隐私说明</a>
+          <VisitorCount />
         </footer>
       </div>
     </div>

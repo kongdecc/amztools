@@ -1,5 +1,7 @@
 'use client'
 
+import VisitorCount from '@/components/VisitorCount'
+
 import React, { useEffect, useState, useMemo, useCallback } from 'react'
 import { LayoutDashboard, Calculator, Type, Scale, CaseSensitive, ListOrdered, BarChart3, Truck, Search, ChevronDown, Hammer, ArrowLeftRight, Copy, Trash2, Eraser, Download, AlertCircle, CheckCircle, Filter, LayoutGrid, Maximize2, Minimize2, Image as ImageIcon, MoreHorizontal, Crosshair, Globe, Star, Activity, Users, FileText, Warehouse, Languages, Shuffle } from 'lucide-react'
 import { useSettings } from '@/components/SettingsProvider'
@@ -900,6 +902,7 @@ export default function HomeLayoutClient({ initialModules, initialNavItems, init
           {settings.copyrightText || DEFAULT_SITE_SETTINGS.copyrightText}
           <span className="mx-2">|</span>
           <a href="/privacy" className="hover:text-blue-600">隐私说明</a>
+          <VisitorCount />
         </footer>
         {(() => {
           let parsedList: any[] = []

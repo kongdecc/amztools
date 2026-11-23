@@ -1,3 +1,4 @@
+import VisitorCount from '@/components/VisitorCount'
 import { PUBLIC_SETTINGS, PUBLIC_NAV, PUBLIC_MODULES, PUBLIC_CATEGORIES, PUBLIC_POSTS, SITE_URL, pageMetadata, jsonLd } from '@/lib/published-content'
 import { Metadata } from 'next'
 import { LayoutDashboard, ChevronDown } from 'lucide-react'
@@ -147,6 +148,7 @@ export default async function RewardPage() {
           {copyrightText}
           <span className="mx-2">|</span>
           <Link href="/privacy" className="hover:text-blue-600">隐私说明</Link>
+          <VisitorCount />
         </footer>
         {(() => {
           let parsedList: any[] = []

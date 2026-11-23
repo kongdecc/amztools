@@ -1,5 +1,7 @@
 'use client'
 
+import VisitorCount from '@/components/VisitorCount'
+
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSettings } from '@/components/SettingsProvider'
@@ -217,6 +219,7 @@ export default function BlogListClient({ initialList, initialTotal, initialNavIt
           {settings.copyrightText || DEFAULT_SITE_SETTINGS.copyrightText}
           <span className="mx-2">|</span>
           <a href="/privacy" className="hover:text-blue-600">隐私说明</a>
+          <VisitorCount />
         </footer>
         {(() => {
           let parsedList: any[] = []

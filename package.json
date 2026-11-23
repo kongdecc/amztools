@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "db:visitors": "prisma db execute --file prisma/site-visitor.sql --schema prisma/schema.prisma",
     "dev": "next dev",
     "build": "cd amazon-ads-analyzer && npm install --production=false && npm run build && cd .. && node scripts/sync-amazon-ads-analyzer.mjs && cd bulk && npm install --production=false --no-package-lock && npm run build && cd .. && node scripts/sync-bulk.mjs && cd amazon-label-sorter-web && npm install --production=false && npm run build && cd .. && node scripts/sync-amazon-label-sorter.mjs && node scripts/inject-static-analytics.mjs && prisma generate && next build",
     "start": "next start",

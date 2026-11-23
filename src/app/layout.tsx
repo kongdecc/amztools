@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Suspense } from 'react'
+import Script from 'next/script'
 import type { Metadata } from 'next'
 import './globals.css'
 import GlobalPromoPopup from '@/components/GlobalPromoPopup'
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: 'var _hmt=window._hmt||[];(function(){var h=document.createElement("script");h.src="https://hm.baidu.com/hm.js?f41283b760f768032fa2b7990826c3c3";document.head.appendChild(h)})();' }} />
         <GlobalPromoPopup />
         {children}
+        <Script src="/visitor-counter.js" strategy="afterInteractive" />
       </body>
     </html>
   )

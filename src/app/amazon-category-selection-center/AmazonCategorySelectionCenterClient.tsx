@@ -1,5 +1,7 @@
 'use client'
 
+import VisitorCount from '@/components/VisitorCount'
+
 import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -286,7 +288,7 @@ export default function AmazonCategorySelectionCenterClient({
 
       <footer className="border-t border-slate-200 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-sm text-slate-500 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>{copyrightText}</div>
+          <div>{copyrightText}<VisitorCount /></div>
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/" className="hover:text-slate-900 transition-colors">
               首页

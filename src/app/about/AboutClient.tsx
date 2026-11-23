@@ -1,5 +1,7 @@
 "use client"
 
+import VisitorCount from '@/components/VisitorCount'
+
 import Head from 'next/head'
 import Link from 'next/link'
 import React, { useEffect, useState } from 'react'
@@ -169,6 +171,7 @@ export default function AboutClient({ initialNavItems, initialHtml }: { initialN
           {settings.copyrightText || DEFAULT_SITE_SETTINGS.copyrightText}
           <span className="mx-2">|</span>
           <a href="/privacy" className="hover:text-blue-600">隐私说明</a>
+          <VisitorCount />
         </footer>
         {(() => {
           let parsedList: any[] = []

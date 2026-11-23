@@ -1,5 +1,7 @@
 'use client'
 
+import VisitorCount from '@/components/VisitorCount'
+
 import React from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -293,6 +295,7 @@ export default function ClientPage({
           {(settings as any).copyrightText || DEFAULT_SITE_SETTINGS.copyrightText}
           <span className="mx-2">|</span>
           <a href="/privacy" className="hover:text-blue-600">隐私说明</a>
+          <VisitorCount />
         </footer>
         <div className="mt-2 text-xs text-gray-500">
           <span>友情链接： </span>

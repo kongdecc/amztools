@@ -136,6 +136,10 @@ function injectHeadSnippet(content, snippet) {
 function injectAnalytics(content) {
   let nextContent = injectFavicon(content)
 
+  if (!nextContent.includes('src="/visitor-counter.js"')) {
+    nextContent = injectSnippet(nextContent, '<script defer src="/visitor-counter.js"></script>')
+  }
+
   if (!hasGoogleAdsense(nextContent)) {
     nextContent = injectHeadSnippet(nextContent, googleAdsenseSnippet)
   }
