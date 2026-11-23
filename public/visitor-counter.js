@@ -25,7 +25,6 @@
       var holder = document.createElement('div');
       holder.setAttribute('data-site-visitor-counter', '');
       holder.style.cssText = 'margin:8px 0 16px;text-align:center;font-size:12px;color:#9ca3af';
-      holder.title = '按匿名浏览器标识去重，每 30 分钟更新';
       holder.innerHTML = '累计访问人数：<span data-visitor-total>—</span> 人';
       if (footer) footer.appendChild(holder);
       else document.body.appendChild(holder);
