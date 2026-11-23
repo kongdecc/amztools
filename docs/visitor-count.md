@@ -6,7 +6,9 @@
 
 沿用 Vercel 中现有 PostgreSQL 连接变量，无需新增密钥或手动执行命令。正常推送触发部署时，`vercel-build` 会自动创建 `SiteVisitor` 表；已存在时保留原表及累计数据。
 
-初始化只执行 `prisma/site-visitor.sql` 中的 `CREATE TABLE IF NOT EXISTS`，不修改其他表，不清空已有数据。数据库连接、建表权限异常或 Vercel Production 未配置数据库会使构建失败，避免发布一个无法统计的新版本；未配置连接的本地或预览环境会跳过初始化。
+初始化只执行 `prisma/site-visitor.sql` 中的 `CREATE TABLE IF NOT EXISTS`，不修改其他表，不清空已有数据。优先使用 `DIRECT_URL`、`POSTGRES_URL_NON_POOLING`、`POSTGRES_URL` 等直连配置，失败时依次尝试其他现有连接；日志只显示变量名与脱敏后的错误，不输出连接凭据。无需为此额外创建这些变量。
+
+Vercel 构建使用 `--optional`：即使统计初始化失败，也继续构建网站，并在构建日志中给出具体警告。此时统计可能继续显示 `—`，不能把网站部署成功视为数据库已经连通。未配置连接的本地或预览环境会跳过初始化。手动执行下面的命令仍会在初始化失败时返回非零退出码，方便排查。
 
 仅需手动排查或单独初始化时，才在配置了数据库连接的终端运行：
 
