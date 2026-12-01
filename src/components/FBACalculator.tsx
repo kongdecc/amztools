@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { getDeliverySeason } from '../lib/delivery-season';
-import { calculateDeliveryFee, deliveryRateTable } from '../lib/delivery-fee';
+import {
+  calculateDeliveryFee, DELIVERY_LOW_PRICE_EXCLUSIONS, delivery2027RateTable, deliveryRateTable, SIZE_2027_TIERS,
+} from '../lib/delivery-fee';
 import { Truck, Save, RotateCcw, Copy, Trash2, ChevronDown, ChevronUp, Download } from 'lucide-react';
 
 // --- Shared UI Components (matching HomeClient.tsx) ---
@@ -40,7 +42,7 @@ const Collapsible = ({ title, children, defaultOpen = false }: any) => {
 
 // --- Helper Components for Reference Tables ---
 
-const SizeClassificationTable = () => (
+const SizeClassificationTable = ({ version }: { version: string }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-xs text-left border-collapse border border-gray-200">
       <thead>
@@ -70,6 +72,13 @@ const SizeClassificationTable = () => (
           <td className="border border-gray-200 p-2">≤8英寸</td>
           <td className="border border-gray-200 p-2">不适用</td>
         </tr>
+        {version === '2027' ? SIZE_2027_TIERS.map(([name, weight, ...limits]) => (
+          <tr key={name}>
+            <td className="border border-gray-200 p-2">{name}</td>
+            <td className="border border-gray-200 p-2">{Number.isFinite(weight) ? `≤${weight} 磅` : '>150 磅'}</td>
+            {limits.map((limit, index) => <td key={index} className="border border-gray-200 p-2">{Number.isFinite(limit) ? `≤${limit} 英寸` : '—'}</td>)}
+          </tr>
+        )) : <>
         <tr>
           <td className="border border-gray-200 p-2">小号大件</td>
           <td className="border border-gray-200 p-2">≤50磅</td>
@@ -94,12 +103,13 @@ const SizeClassificationTable = () => (
           <td className="border border-gray-200 p-2">—</td>
           <td className="border border-gray-200 p-2">—</td>
         </tr>
+        </>}
       </tbody>
     </table>
     <ul className="list-disc ml-5 mt-2 text-xs text-gray-600 space-y-1">
-      <li>以下为2026年尺寸分段；小号标准尺寸使用实际重量，其余分段通常比较商品重量和体积重量。</li>
-      <li>对于大号标准尺寸、大号大件和超大件（150磅以下），亚马逊使用体积重量计费（如果体积重量&gt;商品重量）。</li>
-      <li>对于小号标准尺寸、实际重量超过150磅的超大件，仅使用商品重量计费。</li>
+      {version === '2027' && <li>2027 年尺寸分段自 1 月 15 日起生效。大件分为四档，超大件分为六档。</li>}
+      <li>小号标准尺寸和{version === '2027' ? '重型特殊超大件' : '实际重量超过 150 磅的超大件'}按商品重量计费，其余尺寸分段按商品重量和体积重量的较大值计费。</li>
+      {version === '2027' && <li>超大件的最短边小于 4 英寸且次长边至少 25 英寸时可能收取扁平商品处理费，次长边超过 43 英寸时可能收取外伸商品处理费。</li>}
       <li>体积重量计算公式：<b>体积重量(磅) = (长x宽x高，单位英寸) ÷ 139</b>；大件和超大件的宽、高最小取2英寸，大号标准尺寸不设该最小值。</li>
     </ul>
 
@@ -118,7 +128,7 @@ const SizeClassificationTable = () => (
          <li><b>移动设备壳</b>：13.8×9×0.7英寸，2.88盎司 → 分段：小号标准尺寸</li>
          <li><b>T恤</b>：8.5×4.8×1英寸，6.08盎司 → 分段：大号标准尺寸（服装）</li>
          <li><b>婴儿床</b>：24×7.5×6英寸，7.9磅 → 分段：小号大件</li>
-         <li><b>显示器</b>：54×35×3.5英寸，体积重量约47.59磅 → 分段：超大件</li>
+         <li><b>显示器</b>：54×35×3.5英寸，体积重量约47.59磅 → 分段：{version === '2027' ? '小型超大件' : '超大件'}</li>
          <li><b>消毒液</b>：12×6×3英寸，2磅 → 分段：大号标准尺寸（危险品）</li>
        </ul>
     </div>
@@ -181,11 +191,12 @@ const FeeTable = ({ initialSeason, initialVersion }: any) => {
   const [version, setVersion] = useState(initialVersion);
   useEffect(() => { setSeason(initialSeason); setVersion(initialVersion); }, [initialSeason, initialVersion]);
 
-  const seasonKey = season === 'peak' ? 'peak_2025' : (version === '2026' ? 'non_peak_2026' : 'non_peak_2025');
-  const currentData = version === '2026' ? deliveryRateTable(tab, season) : feeData[tab]?.[seasonKey];
+  const seasonKey = season === 'peak' ? 'peak_2025' : 'non_peak_2025';
+  const rates2027 = version === '2027' ? delivery2027RateTable(tab, season) : null;
+  const currentData = version === '2027' ? rates2027 : version === '2026' ? deliveryRateTable(tab, season) : feeData[tab]?.[seasonKey];
 
   const renderRows = () => {
-    if (!currentData) return <tr><td colSpan={5} className="p-4 text-center text-gray-500">暂无数据</td></tr>;
+    if (!currentData) return <tr><td colSpan={5} className="p-4 text-center text-gray-500">{version === '2027' ? '2027 旺季暂无费率' : '暂无数据'}</td></tr>;
     
     const rows: any[] = [];
     const pushRow = (tier: string, range: string, lt10: number, mid: number, high: number) => {
@@ -228,6 +239,20 @@ const FeeTable = ({ initialSeason, initialVersion }: any) => {
                 </tr>
             );
         }
+    }
+
+    if (rates2027) {
+      for (const { tier, limit, start, increment, base } of rates2027.bulky) {
+        const range = Number.isFinite(limit) ? `≤${limit} 磅` : '>150 磅';
+        rows.push(<tr key={tier}>
+          <td className="border border-gray-200 p-2">{tier}</td>
+          <td className="border border-gray-200 p-2">{range}</td>
+          {[base.lt10, base.mid, base.high].map((fee, index) => (
+            <td key={index} className="border border-gray-200 p-2">${fee.toFixed(2)} + 超出首重{start}磅每磅${increment.toFixed(2)}</td>
+          ))}
+        </tr>);
+      }
+      return rows;
     }
 
     const so = currentData.small_oversize_0_50;
@@ -296,9 +321,13 @@ const FeeTable = ({ initialSeason, initialVersion }: any) => {
         </label>
         <label className="flex items-center gap-2">
            计费版本:
-           <select value={version} onChange={(e) => setVersion(e.target.value)} className="border rounded px-2 py-1">
+           <select value={version} onChange={(e) => {
+             setVersion(e.target.value);
+             if (e.target.value === '2027') setSeason('non_peak');
+           }} className="border rounded px-2 py-1">
              <option value="2025">2025</option>
              <option value="2026">2026</option>
+             <option value="2027">2027</option>
            </select>
         </label>
       </div>
@@ -321,7 +350,8 @@ const FeeTable = ({ initialSeason, initialVersion }: any) => {
       </div>
       <ul className="list-disc ml-5 mt-2 text-xs text-gray-600 space-y-1">
         <li>服装类商品、危险品商品配送费用与普通商品有所不同，具体见上表。</li>
-        <li>小号标准尺寸和实际重量超过150磅的超大件使用商品重量；其余使用实际重量与体积重量中的较大值。2026费率与费用可视化页面一致，表内基础费不含锂电池费及3.5%燃油物流附加费。</li>
+        {version === '2027' && <li>2027 非旺季费率适用于 1 月 15 日至 10 月 14 日，低价列仅适用于符合低价资格的分类。</li>}
+        <li>表内为配送费，锂电池和 3.5% 燃油物流附加费在计算结果中单列。</li>
       </ul>
     </div>
   );
@@ -432,6 +462,7 @@ const feeData: any = {
 };
 
 const REFERRAL_RULES: any = {
+  "3D Printers": { name: "3D 打印机", type: "tiered", threshold: 200.00, rate1: 0.12, rate2: 0.05, min: 0.30 },
   "Amazon Device Accessories": { name: "亚马逊设备配件", rate: 0.45, min: 0.30 },
   "Automotive": { name: "汽车和户外动力设备", rate: 0.12, min: 0.30 },
   "Baby": { name: "母婴", type: "threshold", threshold: 10.00, lowRate: 0.08, highRate: 0.15, min: 0.30 },
@@ -473,7 +504,7 @@ const REFERRAL_RULES: any = {
 // Keep manually selected 2025 rates available for historical comparisons.
 function calculateShipping(inputs: any) {
   const settings = inputs.autoSeason ? getDeliverySeason() : inputs;
-  if (settings.version === '2026') return calculateDeliveryFee(inputs);
+  if (settings.version === '2026' || settings.version === '2027') return calculateDeliveryFee(inputs);
   inputs = { ...inputs, ...settings };
     // 1. Calculate Shipping Fee
     let l = parseFloat(inputs.length) || 0;
@@ -571,7 +602,7 @@ function calculateShipping(inputs: any) {
     const fuelUSD = shippingFeeBase * FUEL_SURCHARGE_RATE;
     const totalShippingFee = shippingFeeBase + fuelUSD;
 
-  return { tier, shipWeightOz, fee, lithiumUSD, fuelUSD, totalShippingFee, surchargeSuggest, error: '' };
+  return { tier, shipWeightOz, fee, lithiumUSD, fuelUSD, totalShippingFee, surchargeSuggest, handling: '', lowPriceExcluded: false, rateUnavailable: false, error: '' };
 }
 
 const STORAGE_KEY = 'fba_calc_history';
@@ -706,6 +737,9 @@ export default function FBACalculatorPage() {
     fuelUSD: 0,
     totalShippingFee: 0,
     surchargeSuggest: false,
+    handling: '',
+    lowPriceExcluded: false,
+    rateUnavailable: false,
     error: '',
     amazonPayout: 0,
     productCostUSD: 0,
@@ -812,6 +846,7 @@ export default function FBACalculatorPage() {
   // Sync inputs that need direct syncing (price, sliders)
   const updateInput = (key: string, value: any) => {
     const newInputs = { ...inputs, [key]: value };
+    if (key === 'version' && value === '2027') newInputs.season = 'non_peak';
     
     // Sync Logic
     if (key === 'categorySelect') newInputs.manualReferralFee = null;
@@ -882,7 +917,7 @@ export default function FBACalculatorPage() {
   };
 
   const calculateAll = () => {
-    const { tier, shipWeightOz, fee, lithiumUSD, fuelUSD, totalShippingFee, surchargeSuggest, error } = calculateShipping(inputs);
+    const { tier, shipWeightOz, fee, lithiumUSD, fuelUSD, totalShippingFee, surchargeSuggest, handling, lowPriceExcluded, rateUnavailable, error } = calculateShipping(inputs);
 
     // 2. Profit Calculation
     const profitPrice = parseFloat(inputs.profitPrice) || 0;
@@ -988,6 +1023,9 @@ export default function FBACalculatorPage() {
       fuelUSD,
       totalShippingFee,
       surchargeSuggest,
+      handling,
+      lowPriceExcluded,
+      rateUnavailable,
       error,
       amazonPayout,
       productCostUSD,
@@ -1509,6 +1547,7 @@ export default function FBACalculatorPage() {
                      <select disabled={inputs.autoSeason} className="w-full h-9 rounded-md border border-gray-300 bg-transparent px-3 py-1 text-sm shadow-sm disabled:opacity-50" value={inputs.version} onChange={(e:any) => updateInput('version', e.target.value)}>
                         <option value="2025">2025</option>
                         <option value="2026">2026</option>
+                        <option value="2027">2027</option>
                      </select>
                   </div>
                </div>
@@ -1516,6 +1555,20 @@ export default function FBACalculatorPage() {
                     <input type="checkbox" checked={inputs.autoSeason} onChange={(e:any) => updateInput('autoSeason', e.target.checked)} className="mr-2" />
                     <span className="text-sm text-gray-700">自动按日期</span>
                </div>
+               {inputs.version === '2027' && inputs.season !== 'peak' && (
+                 <p className="text-xs text-gray-500">2027 非旺季费率适用于 1 月 15 日至 10 月 14 日。</p>
+               )}
+               {inputs.version === '2027' && inputs.season !== 'peak' && parseFloat(inputs.priceUSD) < 10 && (
+                 <label className="block text-xs text-gray-500">
+                   低价配送费用分类
+                   <select className="mt-1 h-9 w-full rounded-md border border-gray-300 px-3 text-sm"
+                     value={inputs.deliveryFeeCategory ?? 'auto'} onChange={e => updateInput('deliveryFeeCategory', e.target.value)}>
+                     <option value="auto">沿用利润计算的费用分类</option>
+                     <option value="eligible">其他符合低价资格的分类</option>
+                     {Object.entries(DELIVERY_LOW_PRICE_EXCLUSIONS).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
+                   </select>
+                 </label>
+               )}
              </div>
 
              {/* Result Box */}
@@ -1531,6 +1584,8 @@ export default function FBACalculatorPage() {
                  <span>总配送费:</span> <span>{results.error ? 'N/A' : '$' + results.totalShippingFee.toFixed(2)}</span>
                </div>
                {results.surchargeSuggest && <div className="text-xs text-yellow-600 mt-1">⚠️ 可能产生特大号附加费</div>}
+               {results.lowPriceExcluded && <p className="text-xs text-gray-600">此费用分类按 $10–$50 档计费。</p>}
+               {results.handling && <p className="text-xs text-yellow-700">可能收取{results.handling}。可将卖家平台列示的每件金额填入附加费。</p>}
              </div>
           </div>
         </Card>
@@ -1540,6 +1595,9 @@ export default function FBACalculatorPage() {
           <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
              <h3 className="font-bold text-gray-700">💰 利润计算</h3>
           </div>
+          {results.rateUnavailable && !String(inputs.manualFBAFee ?? '').trim() && (
+            <p className="text-sm text-amber-700">此时段暂无配送费，当前利润估算未计 FBA 配送费。填写已知配送费后可重新估算。</p>
+          )}
 
           <div className="space-y-4">
             {/* Core Data */}
@@ -1864,11 +1922,12 @@ export default function FBACalculatorPage() {
       {/* Reference Tables */}
       <div className="space-y-4">
         <Collapsible title="亚马逊美国站配送费用与尺寸分段规则">
-          <SizeClassificationTable />
+          <SizeClassificationTable version={inputs.version} />
         </Collapsible>
 
         <Collapsible title="销售佣金费率表">
           <ReferralFeeTable />
+          <p className="mt-2 text-xs text-gray-600">3D 打印机分段佣金自 2026 年 11 月 5 日起生效。</p>
         </Collapsible>
 
         <Collapsible title="配送费用分段">

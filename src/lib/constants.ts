@@ -127,7 +127,7 @@ export const DEFAULT_TOOLS = [
   { key: 'fba-label-editor', title: 'FBA标签编辑器', desc: '在线编辑FBA标签PDF，支持添加文字（如批量添加Made in China)、手动拖拽调整位置和大小，自动应用到所有页面', status: '启用', views: 0, color: 'red', order: 304, category: 'shipping-logistics' },
   { key: 'fba-warehouses', title: 'FBA仓库查询', desc: '查询FBA仓库地址、邮编等信息，支持国家、地区筛选和偏远地区查询', status: '启用', views: 0, color: 'indigo', order: 305, category: 'shipping-logistics' },
 
-  { key: 'delivery', title: '美国站配送费计算', desc: '按2025/2026规则计算配送费用', status: '启用', views: 0, color: 'orange', order: 401, category: 'fees-inventory' },
+  { key: 'delivery', title: '美国站配送费计算', desc: '按 2025–2027 费率计算美国站 FBA 配送费', status: '启用', views: 0, color: 'orange', order: 401, category: 'fees-inventory' },
   { key: 'amazon-jp-fba-calculator', title: '亚马逊 JP 站点 FBA 配送费计算器', desc: '根据商品尺寸、重量、售价与冷冻附加费规则，估算日本站 FBA 配送费用', status: '启用', views: 0, color: 'orange', order: 402, category: 'fees-inventory' },
   { key: 'amazon-eu-fba-calculator', title: 'Amazon EU FBA 费用计算器', desc: '欧洲站配送费/仓储费/弃置退仓/多站点对比的一体化计算', status: '启用', views: 0, color: 'orange', order: 403, category: 'fees-inventory' },
   { key: 'amazon-fee-visualizer', title: '亚马逊费用可视化查询', desc: '按费用类型查询亚马逊 FBA 配送费、仓储费及其他费用，支持尺寸、重量与计费条件筛选', status: '启用', views: 0, color: 'blue', order: 404, category: 'fees-inventory', href: '/amazon-fee-visualizer/index.html', isExternal: true },

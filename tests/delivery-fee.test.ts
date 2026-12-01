@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { test } from 'node:test';
-import { calculateDeliveryFee, deliveryRateTable } from '../src/lib/delivery-fee';
+import { calculateDeliveryFee, delivery2027RateTable, deliveryRateTable } from '../src/lib/delivery-fee';
 import { FBA_RATES } from '../src/lib/delivery-rates';
 
 const reference = vm.createContext({});
-vm.runInContext(readFileSync('public/amazon-fee-visualizer/fba-data.js', 'utf8') + '\n' + readFileSync('public/amazon-fee-visualizer/fba.js', 'utf8'), reference);
+for (const name of ['fba-data','fba','size-2027']) {
+  vm.runInContext(readFileSync(`public/amazon-fee-visualizer/${name}.js`, 'utf8'), reference);
+}
 const plain = (value: any) => JSON.parse(JSON.stringify(value));
 
 test('all 2026 rate cells match the visualizer source', () => {
@@ -54,4 +56,65 @@ test('metric units and optional surcharge preserve reference calculation', () =>
   assert.equal(metric.totalShippingFee, base.totalShippingFee);
   assert.equal(calculateDeliveryFee({ ...input, surchargeUSD: 2 }).totalShippingFee, Math.round((base.totalShippingFee + 2) * 100) / 100);
   assert.ok(calculateDeliveryFee({ ...input, length: 0 }).error);
+});
+
+test('2027 delivery rate table matches all price bands and weight increments in the visualizer', () => {
+  for (const [type, category] of [['normal','standard'], ['apparel','apparel'], ['danger','hazmat']]) {
+    const table = delivery2027RateTable(type, 'non_peak')!;
+    reference.category = category;
+    const expected = vm.runInContext('FBA_RATES_2027[category]', reference);
+    const increments = vm.runInContext('FBA_BULKY_INCREMENTS.regular2027', reference);
+    const tiers = vm.runInContext('SIZE_2027_TIERS', reference);
+    assert.equal(table.bulky.length, 10);
+    for (const [column, band] of (['lt10','mid','high'] as const).entries()) {
+      assert.deepEqual(table.small_standard[band], plain(expected.small.map((row: number[]) => row[column])));
+      assert.deepEqual(table.large_standard[`${band}_pre3`], plain(expected.large.slice(0,12).map((row: number[]) => row[column])));
+      assert.equal(table.large_standard.post3_base[band], expected.large[12][column]);
+      table.bulky.forEach((row, index) => {
+        assert.equal(row.tier, tiers[index][0]);
+        assert.equal(row.limit, tiers[index][1]);
+        assert.equal(row.base[band], expected.bulky[index][column]);
+        assert.deepEqual([row.start,row.increment], plain(increments[index]));
+      });
+    }
+  }
+  assert.equal(delivery2027RateTable('normal', 'peak'), null);
+});
+
+test('2027 shipment estimates use new size tiers, price exclusions and handling conditions', () => {
+  const small = { length:13.8, width:9, height:.7, actualWeight:.18, weightUnit:'lb', priceUSD:9, productType:'normal', season:'non_peak', version:'2027' };
+  assert.equal(calculateDeliveryFee(small).fee, 2.72);
+  assert.equal(calculateDeliveryFee({...small, categorySelect:'Computers'}).fee, 3.78);
+  assert.equal(calculateDeliveryFee({...small, deliveryFeeCategory:'Media'}).lowPriceExcluded, true);
+  assert.equal(calculateDeliveryFee({...small, categorySelect:'Computers', deliveryFeeCategory:'eligible'}).fee, 2.72);
+  assert.equal(calculateDeliveryFee({...small, categorySelect:'Computers', priceUSD:50}).fee, 3.78);
+
+  for (const [length, width, height, actualWeight] of [[35,5,3,4], [55,15,4,40], [65,20,7,62], [70,44,3,50], [112,50,4,100], [20,12,10,151]]) {
+    const result = calculateDeliveryFee({...small,length,width,height,actualWeight,hasLithium:true});
+    Object.assign(reference,{dimensions:[length,width,height],actualWeight});
+    const expected = vm.runInContext(`
+      (() => {
+        const measured = measureForDate(dimensions, actualWeight, '2027-01-15');
+        const fee = fbaCharge('regular2027', 'standard', measured.section, measured.index, measured.ship, 0).fee;
+        return {fee, measured, tier:sizeTierName(measured,'2027-01-15'), addons:fulfillmentAddons(fee,true,true)};
+      })()
+    `, reference);
+    assert.equal(result.tier, expected.tier);
+    assert.equal(result.fee, expected.fee);
+    assert.equal(result.totalShippingFee, expected.addons.total);
+    assert.equal(result.surchargeSuggest, false);
+    assert.equal(result.handling.includes('扁平'), !!expected.measured.flat);
+    assert.equal(result.handling.includes('外伸'), !!expected.measured.overhang);
+  }
+});
+
+test('automatic delivery ends at the end of the published rate window and preserves the prior holiday rates', () => {
+  const input = { length:13.8, width:9, height:.7, actualWeight:.18, weightUnit:'lb', priceUSD:9, productType:'normal', autoSeason:true };
+  assert.equal(calculateDeliveryFee(input,new Date(2026,3,16)).fuelUSD, 0);
+  assert.ok(calculateDeliveryFee(input,new Date(2026,3,17)).fuelUSD > 0);
+  assert.equal(calculateDeliveryFee(input,new Date(2027,0,14)).fee, 2.68);
+  assert.equal(calculateDeliveryFee(input,new Date(2027,0,15)).fee, 2.72);
+  assert.equal(calculateDeliveryFee(input,new Date(2027,9,14)).fee, 2.72);
+  assert.equal(calculateDeliveryFee(input,new Date(2027,9,15)).fee, 'N/A');
+  assert.equal(calculateDeliveryFee(input,new Date(2028,0,15)).rateUnavailable, true);
 });
