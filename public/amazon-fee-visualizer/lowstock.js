@@ -1,7 +1,84 @@
-const LOWSTOCK_RATES={small:[.89,.63,.32],largeLight:[.97,.70,.36],largeHeavy:[1.11,.87,.47],smallBulky:[1.85,1.02,.51],largeBulky:[2.09,1.15,.57]};
-const LOWSTOCK_LABELS={small:'小号标准尺寸 · ≤16 盎司',largeLight:'大号标准尺寸 · ≤3 磅',largeHeavy:'大号标准尺寸 · >3～20 磅',smallBulky:'小号大件 · ≤50 磅',largeBulky:'大号大件 · ≤50 磅'};
-function lowstockHTML(){return `<h3>低库存水平费用</h3><p class="card-intro muted">依据过去 90 天和过去 30 天的历史供货天数，判断是否收取每件商品的低库存水平费用。</p><div class="grid"><div class="field"><label for="lowstock-long">长期历史供货天数 · 天</label><input id="lowstock-long" type="number" min="0" step="any" placeholder="过去 90 天"></div><div class="field"><label for="lowstock-short">短期历史供货天数 · 天</label><input id="lowstock-short" type="number" min="0" step="any" placeholder="过去 30 天"></div><div class="field"><label for="lowstock-qty">配送数量 · 件</label><input id="lowstock-qty" type="number" min="1" step="1" value="1"></div><div class="field"><label for="lowstock-exempt">豁免条件</label><select id="lowstock-exempt"><option value="no">不符合豁免</option><option value="yes">符合豁免</option></select></div><div class="field"><label for="lowstock-weight">商品重量 · 磅</label><input id="lowstock-weight" type="number" min="0" step="any" placeholder="例如 1.8"></div><div class="field"><label for="lowstock-d1">包装尺寸 1 · 英寸</label><input id="lowstock-d1" type="number" min="0" step="any" placeholder="例如 13"></div><div class="field"><label for="lowstock-d2">包装尺寸 2 · 英寸</label><input id="lowstock-d2" type="number" min="0" step="any" placeholder="例如 9"></div><div class="field"><label for="lowstock-d3">包装尺寸 3 · 英寸</label><input id="lowstock-d3" type="number" min="0" step="any" placeholder="例如 1"></div></div><div class="actions"><button class="primary" id="lowstock-calculate">计算低库存费用</button></div><div id="lowstock-error" class="error" role="alert"></div><div id="lowstock-results" class="results" aria-live="polite"></div><h4 class="table-title">每件商品费率</h4><div id="lowstock-table"></div><details><summary>适用与豁免</summary><p>只有过去 90 天与过去 30 天的历史供货天数都低于 28 天时才收费；使用两者较大的值匹配费率档。费用按商品配送数量逐件收取。</p><p>新专业卖家首件入库未满 365 天、新纳入库存的商品未满 180 天、近 7 天销量少于 20 件、以及页面说明的其他豁免情形，可在“豁免条件”选择符合豁免。超大件不在本表费率范围。</p></details>`;}
-function lowstockTable(){const rows=Object.keys(LOWSTOCK_RATES).map(key=>`<tr><td>${LOWSTOCK_LABELS[key]}</td>${LOWSTOCK_RATES[key].map(x=>`<td>${fbaMoney(x)}</td>`).join('')}</tr>`).join('');document.getElementById('lowstock-table').innerHTML=`<div class="table-wrap"><table class="rate-table"><thead><tr><th>尺寸和重量</th><th>0～14 天</th><th>&gt;14～21 天</th><th>&gt;21～28 天</th></tr></thead><tbody>${rows}</tbody></table></div>`;}
-function lowstockEstimate(longDays,shortDays,tier,quantity,exempt){const history=Math.max(longDays,shortDays),eligible=!exempt&&longDays<28&&shortDays<28&&LOWSTOCK_RATES[tier];const column=history<=14?0:history<=21?1:2,perUnit=eligible?LOWSTOCK_RATES[tier][column]:0;return{history,perUnit,total:Math.round(quantity*perUnit*100)/100,eligible:!!eligible};}
-function initLowstock(){document.querySelector('#content .grid').insertAdjacentHTML('beforebegin',unitControlsHTML('lowstock'));initUnitControls('lowstock',['lowstock-d1','lowstock-d2','lowstock-d3'],['lowstock-weight'],()=>document.getElementById('lowstock-results').classList.remove('visible'));document.getElementById('lowstock-calculate').addEventListener('click',calculateLowstock);document.querySelectorAll('#content input,#content select').forEach(el=>el.addEventListener('input',()=>document.getElementById('lowstock-results').classList.remove('visible')));lowstockTable();}
-function calculateLowstock(){const ids=['lowstock-long','lowstock-short','lowstock-qty','lowstock-weight','lowstock-d1','lowstock-d2','lowstock-d3'],raw=ids.map(id=>{const s=document.getElementById(id).value.trim();return s===''?NaN:Number(s)}),[longDays,shortDays,quantity]=raw,weight=unitWeight('lowstock',raw[3]),dimensions=raw.slice(4).map(x=>unitLength('lowstock',x)),exempt=document.getElementById('lowstock-exempt').value==='yes',error=document.getElementById('lowstock-error'),out=document.getElementById('lowstock-results');if(!Number.isFinite(longDays)||longDays<0||!Number.isFinite(shortDays)||shortDays<0||!Number.isInteger(quantity)||quantity<1||![weight,...dimensions].every(x=>Number.isFinite(x)&&x>0)){error.textContent='请填写有效历史供货天数、正整数配送数量，以及商品重量和包装尺寸。';out.classList.remove('visible');return;}const m=fbaMeasure(dimensions,weight);let tier=m.section==='small'?'small':m.section==='large'?(m.ship<=3?'largeLight':'largeHeavy'):m.index===0?'smallBulky':m.index===1?'largeBulky':null;if(!tier){error.textContent='超大件不在当前低库存水平费用表范围内，无法估算金额。';out.classList.remove('visible');return;}error.textContent='';const result=lowstockEstimate(longDays,shortDays,tier,quantity,exempt);out.innerHTML=`${unitResultLine('lowstock',dimensions,m.ship)}<div class="feature"><div><span class="label">预计低库存水平费用</span><strong>${fbaMoney(result.total)}</strong><p>${result.eligible?'适用费率档：'+LOWSTOCK_LABELS[tier]:'当前条件下不收取此项费用'}</p></div><div><span class="label">每件费用</span><strong>${fbaMoney(result.perUnit)}</strong><p>历史供货天数判断值 ${fmt(result.history)} 天</p></div></div><div class="trace">长期 ${fmt(longDays)} 天，短期 ${fmt(shortDays)} 天；两者均低于 28 天且无豁免时，按较大值 ${fmt(result.history)} 天匹配费率。</div>`;out.classList.add('visible');}
+const LOWSTOCK_DATE = '2027-02-01';
+const LOWSTOCK_RATES = [
+  ['小号标准尺寸 · ≤16 盎司', .89, .63, .32],
+  ['大号标准尺寸 · ≤3 磅', .97, .70, .36],
+  ['大号标准尺寸 · >3～20 磅', 1.11, .87, .47],
+  ['小号或中号大件', 1.85, 1.02, .51],
+  ['大号或超大号大件', 2.09, 1.15, .57],
+  ['小型、中型或大型超大件', 2.90, 1.30, .81],
+  ['长型或特殊超大件', 3.50, 1.57, .97],
+];
+
+function lowstockRateRows(isNew) {
+  if (isNew) return LOWSTOCK_RATES;
+  return LOWSTOCK_RATES.slice(0, 5).map(([name, ...rates], index) =>
+    [index === 3 ? '小号大件' : index === 4 ? '大号大件' : name, ...rates]);
+}
+
+function lowstockHTML() {
+  const fields = feeField('lowstock-date', '库存评估日期', {type:'date', value:localTodayISO()})
+    + `<div id="lowstock-history" class="grid full-width">
+      ${feeField('lowstock-long', '过去 90 天历史供货天数')}
+      ${feeField('lowstock-short', '过去 30 天历史供货天数')}</div>
+    <div id="lowstock-windows" class="grid full-width">
+      ${feeField('lowstock-inventory', '评估日可售 FBA 库存 · 件', {step:1})}
+      ${feeField('lowstock-before', '评估前 28 天实际发货 · 件', {step:1})}
+      ${feeField('lowstock-after', '评估后 28 天实际发货 · 件', {step:1})}</div>`
+    + feeField('lowstock-qty', '计费周发货数量 · 件', {step:1, value:1})
+    + feeField('lowstock-exempt', '是否符合豁免', {options:[['no','否'],['yes','是']]})
+    + sizeInputFields('lowstock');
+  return `<h3>低库存水平费用</h3><p class="card-intro muted">自 2027 年 2 月 1 日起，按库存评估日前后各 28 天的实际发货量计算。</p>
+    ${feeForm('lowstock', fields)}
+    <h4 class="table-title">每件费率</h4><div id="lowstock-table"></div>
+    <details><summary>计费和豁免条件</summary><p>新规则按 FNSKU 评估。供货天数为评估日可售 FBA 库存 ÷ 对应 28 天日均发货量。两个周期均低于 28 天时按较大值匹配，费用仅适用于评估后第一周的发货件数，约四周后单独入账。</p>
+    <p>新专业卖家首件库存收货后 365 天内可豁免。符合 FBA 新品入仓优惠的父商品在首件入库后 120 天内前 200 件可豁免。过去 90 天有至少 70% 库存通过 AWD 自动补货的合格 SKU、过去 7 天发货少于 20 件的商品及食品也可豁免。</p>
+    <p>2027 年 1 月 31 日及以前，使用过去 90 天与过去 30 天的历史供货天数，并沿用原尺寸分段。</p></details>
+    ${feeSource('GV43F6S76Y9DHYRH','亚马逊低库存水平费用规则')}`;
+}
+
+function lowstockEstimate(values, dimensions, weight) {
+  const {date, inventory, before, after, long, short, qty, exempt} = values;
+  const isNew = date >= LOWSTOCK_DATE;
+  const m = measureForDate(dimensions, weight, isNew ? date : '2027-01-14');
+  const rows = lowstockRateRows(isNew);
+  const tier = m.section === 'small' ? 0 : m.section === 'large' ? (m.ship <= 3 ? 1 : 2)
+    : isNew ? (m.index < 4 ? 3 + Math.floor(m.index / 2) : m.index < 7 ? 5 : 6) : 3 + m.index;
+  const daysBefore = isNew ? (before ? inventory * 28 / before : Infinity) : long;
+  const daysAfter = isNew ? (after ? inventory * 28 / after : Infinity) : short;
+  const days = Math.max(daysBefore, daysAfter);
+  const column = days < 14 ? 1 : days < 21 ? 2 : 3;
+  const rate = exempt === 'yes' || days >= 28 ? 0 : rows[tier]?.[column] ?? 0;
+  return {m, daysBefore, daysAfter, rate, total:roundFee(rate * qty), tier:rows[tier]?.[0]};
+}
+
+function initLowstock() {
+  const date = document.getElementById('lowstock-date');
+  const form = document.getElementById('lowstock-form');
+  form.querySelector('.grid').insertAdjacentHTML('beforebegin', unitControlsHTML('lowstock'));
+  initUnitControls('lowstock', [1,2,3].map(n => `lowstock-d${n}`), ['lowstock-weight'], () =>
+    document.getElementById('lowstock-results').classList.remove('visible'));
+  const update = () => {
+    const isNew = date.value >= LOWSTOCK_DATE;
+    for (const [id, active] of [['lowstock-history', !isNew], ['lowstock-windows', isNew]]) {
+      const fields = document.getElementById(id);
+      fields.hidden = !active;
+      fields.querySelectorAll('input').forEach(input => input.disabled = !active);
+    }
+    document.getElementById('lowstock-table').innerHTML = feeTable(
+      ['商品尺寸 / 重量', '0 ≤ 天数 < 14', '14 ≤ 天数 < 21', '21 ≤ 天数 < 28'],
+      lowstockRateRows(isNew).map(([name,...rates]) => [name,...rates.map(fbaMoney)]),
+    );
+  };
+  date.addEventListener('input', update);
+  update();
+  initFeeForm('lowstock', values => {
+    const dimensions = [values.d1,values.d2,values.d3].map(n => unitLength('lowstock',n));
+    const weight = unitWeight('lowstock',values.weight);
+    if (![weight,...dimensions].every(n => n > 0)) return {error:'商品重量和三个包装尺寸均须大于 0。'};
+    const {m, daysBefore, daysAfter, rate, total, tier} = lowstockEstimate(values, dimensions, weight);
+    const dayLabel = n => Number.isFinite(n) ? `${fmt(n)} 天` : '该周期无发货';
+    return unitResultLine('lowstock', dimensions, m.ship) + feeResult('预计低库存水平费用', fbaMoney(total), tier ?? '该尺寸在此日期的收费范围之外', [
+      ['第一周期供货天数',dayLabel(daysBefore)], ['第二周期供货天数',dayLabel(daysAfter)], ['每件费用',fbaMoney(rate)],
+    ]);
+  });
+}

@@ -1,15 +1,39 @@
 const FBA_SMALL_LABELS=['≤2 盎司','>2–4 盎司','>4–6 盎司','>6–8 盎司','>8–10 盎司','>10–12 盎司','>12–14 盎司','>14–16 盎司'];
 const FBA_LARGE_LABELS=['≤4 盎司','>4–8 盎司','>8–12 盎司','>12–16 盎司','>1–1.25 磅','>1.25–1.5 磅','>1.5–1.75 磅','>1.75–2 磅','>2–2.25 磅','>2.25–2.5 磅','>2.5–2.75 磅','>2.75–3 磅','>3–20 磅'];
 const FBA_BULKY_LABELS=['小号大件 · ≤50 磅','大号大件 · ≤50 磅','超大件 · ≤50 磅','超大件 · >50–70 磅','超大件 · >70–150 磅','超大件 · >150 磅'];
-function fbaHTML(){return `<h3>美国站 FBA 配送费</h3><p class="card-intro muted">选择商品类别、平均售价和费率时段，输入包装后尺寸与重量，匹配 2026 年适用费率。</p>
-<div class="grid"><div class="field"><label for="fba-category">商品类别</label><select id="fba-category"><option value="standard">非服装、非危险品</option><option value="apparel">服装</option><option value="hazmat">危险品</option></select></div><div class="field"><label for="fba-price">商品平均售价 · 美元</label><input id="fba-price" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 19.99"></div><div class="field"><label for="fba-season">费率时段</label><select id="fba-season"><option value="regular">非旺季</option><option value="peak">旺季</option></select></div><div class="field"><label for="fba-weight">商品重量 · 磅</label><input id="fba-weight" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 1.8"></div><div class="field"><label for="fba-d1">包装尺寸 1 · 英寸</label><input id="fba-d1" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 13"></div><div class="field"><label for="fba-d2">包装尺寸 2 · 英寸</label><input id="fba-d2" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 9"></div><div class="field"><label for="fba-d3">包装尺寸 3 · 英寸</label><input id="fba-d3" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 0.85"></div><div class="field"><label class="check-option"><input id="fba-lithium" type="checkbox">锂电池或含/随附锂电池 · 每件加 $0.11</label></div><div class="field"><label for="fba-dim-override">已知体积重量 · 磅（可选）</label><input id="fba-dim-override" type="number" min="0" step="any" inputmode="decimal" placeholder="卖家平台测量值优先"></div></div>
+function fbaHTML(){return `<h3>美国站 FBA 配送费</h3><p class="card-intro muted">按发货日期、商品类别、平均售价和包装后尺寸重量查询适用费率。</p>
+<div class="grid"><div class="field"><label for="fba-category">商品类别</label><select id="fba-category"><option value="standard">非服装、非危险品</option><option value="apparel">服装</option><option value="hazmat">危险品</option></select></div><div class="field" id="fba-fee-category-field"><label for="fba-fee-category">销售佣金分类 · 低价资格</label><select id="fba-fee-category"><option value="eligible">其他符合低价资格的分类</option><option value="automotive">汽车和户外动力设备</option><option value="appliances">小型电器</option><option value="music">乐器和影音制作</option><option value="media">媒介商品 · 图书、DVD、音乐、软件和视频</option><option value="computers">电脑</option></select></div><div class="field"><label for="fba-price">商品平均售价 · 美元</label><input id="fba-price" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 19.99"></div><div class="field"><label for="fba-date">商品发货日期</label><input id="fba-date" type="date" min="2026-01-15" max="2027-10-14"></div><div class="field"><label for="fba-weight">商品重量 · 磅</label><input id="fba-weight" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 1.8"></div><div class="field"><label for="fba-d1">包装尺寸 1 · 英寸</label><input id="fba-d1" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 13"></div><div class="field"><label for="fba-d2">包装尺寸 2 · 英寸</label><input id="fba-d2" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 9"></div><div class="field"><label for="fba-d3">包装尺寸 3 · 英寸</label><input id="fba-d3" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 0.85"></div><div class="field"><label class="check-option"><input id="fba-lithium" type="checkbox">锂电池或含/随附锂电池 · 每件加 $0.11</label></div><div class="field"><label for="fba-dim-override">已知体积重量 · 磅（可选）</label><input id="fba-dim-override" type="number" min="0" step="any" inputmode="decimal" placeholder="卖家平台测量值优先"></div></div>
 <div class="actions"><button class="primary" id="fba-calculate">计算配送费</button></div><div id="fba-error" class="error" role="alert"></div><div id="fba-results" class="results" aria-live="polite"></div>
-<h4 class="table-title">2026 年 FBA 配送费率表</h4><p class="muted" style="font-size:12px">售价 $10 及以上适用。费率随上方商品类别和费率时段切换；计算后高亮命中的行。</p><div id="fba-table"></div>
-<h4 class="table-title">2026 年低价商品配送费率表</h4><p class="muted" style="font-size:12px">售价低于 $10 时自动使用此表，无需切换计算器。费率随上方商品类别和费率时段切换。</p><div id="fba-lowprice-table"></div><details><summary>低价商品适用说明</summary><p>平均售价低于 $10 的商品自动享受低价商品 FBA 配送费，无需单独加入低价计划。低价配送费仍按尺寸分段、发货重量、商品类别和费率时段匹配。</p><p>低价商品仍需承担其他适用的亚马逊费用。当前费率适用期内的 3.5% 燃油物流附加费会在计算结果中单列。</p></details>
-<details><summary>费用说明</summary><p>平均售价低于 $10 自动适用低价商品 FBA 配送费；售价 $10～$50（含 $10 和 $50）、高于 $50 分别适用上方常规 FBA 费率。常规期为 2026 年 1 月 15 日至 10 月 14 日；旺季为 2026 年 10 月 15 日至 2027 年 1 月 14 日。费用按商品发货日期判断。</p><p>自 2026 年 4 月 17 日起，美国 FBA 配送费另加 3.5% 的燃油和物流附加费。本页将表内配送费、附加费与合计分开显示。</p><p>小号标准尺寸与超过 150 磅的超大件使用商品重量；其他尺寸分段使用商品重量和体积重量中的较大值。尺寸分段采用 2026 年 1 月 15 日起的规则；锂电池及含/随附锂电池商品可勾选每件 $0.11 附加费；危险品可能另有特殊处理或仓储费用。</p></details><details><summary>估算范围</summary><p>这里只估算本表 FBA 配送费及适用的燃油物流附加费。SIPP、特大号处理费、仓储费、入库费和其他费用需分别计算。重量和尺寸按包装后数值填写，最终以亚马逊实际测量与账单为准。</p></details>`;}
-function initFba(){initSeasonSelection('fba');document.querySelector('#content .grid').insertAdjacentHTML('beforebegin',unitControlsHTML('fba'));initUnitControls('fba',['fba-d1','fba-d2','fba-d3'],['fba-weight','fba-dim-override'],()=>{document.getElementById('fba-results').classList.remove('visible');document.getElementById('fba-error').textContent='';});document.getElementById('fba-calculate').addEventListener('click',()=>{calculateFba();const out=document.getElementById('fba-results');if(out.classList.contains('visible')){const dimensions=['fba-d1','fba-d2','fba-d3'].map(fbaNumber);const actual=fbaNumber('fba-weight'),override=fbaNumber('fba-dim-override'),m=fbaMeasure(dimensions,actual,override);out.insertAdjacentHTML('afterbegin',unitResultLine('fba',dimensions,m.ship));}});['fba-category','fba-price','fba-season','fba-weight','fba-d1','fba-d2','fba-d3','fba-dim-override','fba-lithium'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{document.getElementById('fba-results').classList.remove('visible');document.getElementById('fba-error').textContent='';renderFbaTable();}));renderFbaTable();}
-function fbaPeriod(date){return date>='2026-10-15'&&date<='2027-01-14'?'peak':'regular';}
-function fbaPriceIndex(price){return price<10?0:price<=50?1:2;}
+<h4 class="table-title">FBA 配送费率表</h4><div id="fba-table"></div>
+<details><summary>售价、尺寸与附加费规则</summary><p>自 2027 年 1 月 15 日起，售价低于 $10 的汽车和户外动力设备、小型电器、乐器和影音制作、媒介商品及电脑，按 $10～$50 档计费。其他符合资格的商品仍适用低价费率。</p><p>自 2026 年 4 月 17 日起，美国 FBA 配送费另加 3.5% 燃油和物流附加费。锂电池及含或随附锂电池商品加收每件 $0.11。</p><p>小号标准尺寸和重型特殊超大件按商品重量计费，其余按商品重量与体积重量取较大值。SIPP 包装费用及尺寸处理费可在对应板块查询。</p></details>
+<p class="hint"><a href="https://sellercentral.amazon.com/help/hub/reference/external/GABBX6GZPA8MSZGW" target="_blank" rel="noopener">亚马逊 2027 美国配送费用变更</a> · <a href="https://sellercentral.amazon.com/help/hub/reference/external/GMUTB89XM7AATPR3" target="_blank" rel="noopener">低价商品费率及资格</a></p>`;}
+
+function initFba() {
+  document.getElementById('fba-date').value = localTodayISO();
+  document.querySelector('#content .grid').insertAdjacentHTML('beforebegin', unitControlsHTML('fba'));
+  initUnitControls('fba', ['fba-d1','fba-d2','fba-d3'], ['fba-weight','fba-dim-override'], () =>
+    document.getElementById('fba-results').classList.remove('visible'));
+  document.getElementById('fba-calculate').addEventListener('click', calculateFba);
+  document.querySelectorAll('#content input,#content select').forEach(control => control.addEventListener('input', () => {
+    document.getElementById('fba-results').classList.remove('visible');
+    renderFbaTable();
+  }));
+  renderFbaTable();
+}
+
+const FBA_PERIODS = [
+  ['regular', '2026-01-15', '2026-10-14', '2026 非旺季'],
+  ['peak', '2026-10-15', '2027-01-14', '2026 假日旺季'],
+  ['regular2027', '2027-01-15', '2027-10-14', '2027 非旺季'],
+];
+
+function fbaPeriod(date) {
+  return FBA_PERIODS.find(([, start, end]) => date >= start && date <= end)?.[0];
+}
+
+function fbaPriceIndex(price, period, feeCategory = 'eligible') {
+  return price < 10 ? (period === 'regular2027' && feeCategory !== 'eligible' ? 1 : 0) : price <= 50 ? 1 : 2;
+}
 function fbaNumber(id){const input=document.getElementById(id);if(input.value.trim()==='')return NaN;const value=Number(input.value);return id.startsWith('fba-d')&&id!=='fba-dim-override'?unitLength('fba',value):id==='fba-weight'||id==='fba-dim-override'?unitWeight('fba',value):value;}
 function fbaMeasure(dimensions,actual,dimOverride=NaN){const [L,M,S]=[...dimensions].sort((a,b)=>b-a),girth=2*(M+S),lengthGirth=L+girth,standardDim=Number.isFinite(dimOverride)?dimOverride:L*M*S/139,bulkyDim=Number.isFinite(dimOverride)?dimOverride:L*Math.max(M,2)*Math.max(S,2)/139,standardWeight=Math.max(actual,standardDim),bulkyWeight=Math.max(actual,bulkyDim);let section,index,ship;
  if(actual*16<=16&&L<=15&&M<=12&&S<=.75){section='small';ship=actual;index=FBA_SMALL_LIMITS_OZ.findIndex(x=>actual*16<=x+1e-9);}
@@ -19,12 +43,103 @@ function fbaMeasure(dimensions,actual,dimOverride=NaN){const [L,M,S]=[...dimensi
  else{section='bulky';ship=actual>150?actual:bulkyWeight;index=actual>150?5:ship>70?4:ship>50?3:2;}
  return{L,M,S,girth,lengthGirth,standardDim,bulkyDim,ship,section,index,special:section==='bulky'&&index>=2&&ship<=150&&(L>96||lengthGirth>130),ambiguous:actual<=150&&ship>150};}
 function fbaRowLabel(section,index){return section==='small'?FBA_SMALL_LABELS[index]:section==='large'?FBA_LARGE_LABELS[index]:FBA_BULKY_LABELS[index];}
-function fbaCharge(period,category,section,index,weight,priceIndex){const base=FBA_RATES[period][category][section][index][priceIndex];let extra=0,formula='固定费率';
- if(section==='large'&&index===12){const apparel=category==='apparel',units=Math.max(0,Math.ceil((weight-3)*(apparel?2:4)-1e-9)),rate=apparel?.16:.08;extra=units*rate;formula=`超过 3 磅的 ${units} 个${apparel?'半磅':'4 盎司'}计费单位 × $${rate.toFixed(2)}`;}
- if(section==='bulky'){let units=0,rate=0;if(index<=2){units=Math.max(0,Math.ceil(weight-1-1e-9));rate=.38;formula=`超过首磅的 ${units} 磅 × $0.38`;}else if(index===3||index===4){const threshold=index===3?51:71;units=Math.max(0,Math.ceil(weight-1e-9)-threshold);rate=.75;formula=`超过首重 ${threshold} 磅的 ${units} 磅 × $0.75`;}else{units=Math.max(0,Math.ceil(weight-1e-9)-151);rate=.19;formula=`超过首重 151 磅的 ${units} 磅 × $0.19`;}extra=units*rate;}
- return{base,extra:Math.round(extra*100)/100,formula,fee:Math.round((base+extra)*100)/100};}
+const FBA_BULKY_INCREMENTS = {
+  legacy: [[1,.38],[1,.38],[1,.38],[51,.75],[71,.75],[151,.19]],
+  regular2027: [[1,.39],[1,.39],[1,.39],[1,.39],[1,.28],[51,.56],[51,.68],[1,.30],[1,.30],[151,.19]],
+};
+
+function fbaIncrement(period, category, section, index) {
+  if (section === 'large' && index === 12) return category === 'apparel' ? [3,.16,2,'半磅'] : [3,.08,4,'4 盎司'];
+  if (section !== 'bulky') return null;
+  const [first, rate] = FBA_BULKY_INCREMENTS[period === 'regular2027' ? period : 'legacy'][index];
+  return [first, rate, 1, '磅'];
+}
+
+function fbaCharge(period, category, section, index, weight, priceIndex) {
+  const base = fbaRateCard(period, category)[section][index][priceIndex];
+  const increment = fbaIncrement(period, category, section, index);
+  if (!increment) return {base, extra:0, formula:'固定费率', fee:base};
+  const [first, rate, unitsPerPound, unit] = increment;
+  const units = Math.max(0, Math.ceil((weight - first) * unitsPerPound - 1e-9));
+  const extra = Math.round(units * rate * 100) / 100;
+  return {base, extra, formula:`超出首重 ${first} 磅的 ${units} 个${unit}计费单位 × ${fbaMoney(rate)}`, fee: Math.round((base + extra) * 100) / 100};
+}
+
+function fbaRateCard(period, category) {
+  return (period === 'regular2027' ? FBA_RATES_2027 : FBA_RATES[period])[category];
+}
 function fbaMoney(value){return '$'+value.toFixed(2);}
 function fulfillmentAddons(baseFee,hasLithium,fuelApplies){const lithium=hasLithium?.11:0,fuel=fuelApplies?Math.round((baseFee+lithium)*.035*100)/100:0;return{lithium,fuel,total:Math.round((baseFee+lithium+fuel)*100)/100};}
-function fbaTableRow(section,index,prices,match,columns){const rowId=`${section}-${index}`,chosen=columns.map(i=>prices[i]);return `<tr class="${match===rowId?'matched':''}"><td>${section==='small'?'小号标准':section==='large'?'大号标准':FBA_BULKY_LABELS[index].split(' · ')[0]}</td><td>${section==='bulky'?(index<=2?'基础费 + 超首磅每磅 $0.38':index===3||index===4?'基础费 + 超首重每磅 $0.75':'基础费 + 超首重每磅 $0.19'):fbaRowLabel(section,index)}</td>${chosen.map(p=>`<td>${fbaMoney(p)}</td>`).join('')}</tr>`;}
-function renderFbaTable(match=''){const period=document.getElementById('fba-season').value,category=document.getElementById('fba-category').value,rates=FBA_RATES[period][category],price=Number(document.getElementById('fba-price').value),isLowPrice=document.getElementById('fba-price').value.trim()!==''&&price<10,makeRows=(columns,highlight)=>[...rates.small.map((p,i)=>fbaTableRow('small',i,p,highlight,columns)),...rates.large.map((p,i)=>fbaTableRow('large',i,p,highlight,columns)),...rates.bulky.map((p,i)=>fbaTableRow('bulky',i,p,highlight,columns))].join(''),periodLabel=period==='peak'?'2026-10-15 至 2027-01-14 旺季':'2026-01-15 至 2026-10-14 非旺季';document.getElementById('fba-table').innerHTML=`<div class="table-wrap"><table class="rate-table"><thead><tr><th>尺寸分段</th><th>发货重量区间 / 加收规则</th><th>$10–$50</th><th>售价 &gt; $50</th></tr></thead><tbody>${makeRows([1,2],isLowPrice?'':match)}</tbody></table></div><p class="hint">${periodLabel} · 表中基础费未含适用的燃油物流附加费。</p>`;document.getElementById('fba-lowprice-table').innerHTML=`<div class="table-wrap"><table class="rate-table"><thead><tr><th>尺寸分段</th><th>发货重量区间 / 加收规则</th><th>售价 &lt; $10</th></tr></thead><tbody>${makeRows([0],isLowPrice?match:'')}</tbody></table></div><p class="hint">${periodLabel} · 售价低于 $10 时自动匹配本表。</p>`;}
-function calculateFba(){const error=document.getElementById('fba-error'),out=document.getElementById('fba-results');const period=document.getElementById('fba-season').value,category=document.getElementById('fba-category').value,price=fbaNumber('fba-price'),actual=fbaNumber('fba-weight'),dimensions=['fba-d1','fba-d2','fba-d3'].map(fbaNumber),dimOverride=fbaNumber('fba-dim-override');if(!Number.isFinite(price)||price<0||![actual,...dimensions].every(x=>Number.isFinite(x)&&x>0)||Number.isFinite(dimOverride)&&dimOverride<=0){error.textContent='请填写不小于 0 的售价，以及大于 0 的商品重量、包装尺寸和可选体积重量。';out.classList.remove('visible');return;}const m=fbaMeasure(dimensions,actual,dimOverride);if(m.ambiguous){error.textContent='体积重量超过 150 磅、实际重量未超过 150 磅；当前费率表对此跨档情形未给出足够明确的计费规则，请以卖家平台核对。';out.classList.remove('visible');return;}error.textContent='';const column=fbaPriceIndex(price),rate=fbaCharge(period,category,m.section,m.index,m.ship,column),addons=fulfillmentAddons(rate.fee,document.getElementById('fba-lithium').checked,true),lithium=addons.lithium,fuel=addons.fuel,total=addons.total,rowId=`${m.section}-${m.index}`,tier=m.section==='small'?'小号标准尺寸':m.section==='large'?'大号标准尺寸':FBA_BULKY_LABELS[m.index].split(' · ')[0],columnLabel=['低于 $10','$10–$50（含边界）','高于 $50'][column];out.innerHTML=`<div class="feature"><div><span class="label">预计 FBA 配送费合计</span><strong>${fbaMoney(total)}</strong><p>${period==='peak'?'旺季':'非旺季'} · ${tier} · ${fbaRowLabel(m.section,m.index)}</p></div><div><span class="label">表内配送费</span><strong>${fbaMoney(rate.fee)}</strong><p>售价区间：${columnLabel}</p></div></div><div class="metrics"><div class="metric"><span>表格基础费</span><b>${fbaMoney(rate.base)}</b></div><div class="metric"><span>重量增量费</span><b>${fbaMoney(rate.extra)}</b></div><div class="metric"><span>锂电池附加费</span><b>${fbaMoney(lithium)}</b></div><div class="metric"><span>燃油物流附加费</span><b>${fbaMoney(fuel)}</b><br><small>按配送费的 3.5%</small></div><div class="metric"><span>发货重量</span><b>${fmt(m.ship)} <small>磅</small></b></div><div class="metric"><span>商品重量</span><b>${fmt(actual)} <small>磅</small></b></div><div class="metric"><span>体积重量</span><b>${fmt(m.section==='large'?m.standardDim:m.bulkyDim)} <small>磅</small></b></div></div><div class="trace"><p>尺寸：${fmt(m.L)} × ${fmt(m.M)} × ${fmt(m.S)} 英寸；长度加围长 ${fmt(m.lengthGirth)} 英寸。</p><p>匹配 ${tier}、${fbaRowLabel(m.section,m.index)}；${rate.formula}。</p><p>合计 = ${fbaMoney(rate.base)} + ${fbaMoney(rate.extra)} + ${fbaMoney(lithium)} + ${fbaMoney(fuel)} = ${fbaMoney(total)}。</p>${Number.isFinite(dimOverride)?'<p>体积重量采用您填写的已知值。</p>':''}${m.special?'<p>此商品还符合特大号处理费触发条件，该费用未计入此处。</p>':''}</div>`;out.classList.add('visible');renderFbaTable(rowId);}
+function renderFbaTable(match = '') {
+  const date = document.getElementById('fba-date').value;
+  const period = fbaPeriod(date);
+  const category = document.getElementById('fba-category').value;
+  document.getElementById('fba-fee-category-field').hidden = period !== 'regular2027';
+  const container = document.getElementById('fba-table');
+  if (!period) {
+    container.innerHTML = '<p class="hint">费率查询支持 2026-01-15 至 2027-10-14，请选择该范围内的日期。</p>';
+    return;
+  }
+
+  const [, start, end, label] = FBA_PERIODS.find(([key]) => key === period);
+  const rows = Object.entries(fbaRateCard(period, category)).flatMap(([section, rates]) => rates.map((prices, index) => {
+    const isNewBulky = period === 'regular2027' && section === 'bulky';
+    const tier = sizeTierName({section,index}, date);
+    const weight = isNewBulky ? (index === 9 ? '>150 磅' : `≤${SIZE_2027_TIERS[index][1]} 磅`)
+      : section === 'bulky' ? tier.split(' · ')[1] : fbaRowLabel(section, index);
+    const increment = fbaIncrement(period, category, section, index);
+    const rule = increment ? ` · 超首重 ${increment[0]} 磅，每 ${increment[3]}加 ${fbaMoney(increment[1])}` : '';
+    const cells = [section === 'bulky' && !isNewBulky ? tier.split(' · ')[0] : tier, weight + rule, ...prices.map(fbaMoney)];
+    return `<tr class="${match === `${section}-${index}` ? 'matched' : ''}">${cells.map(cell => `<td>${cell}</td>`).join('')}</tr>`;
+  }));
+  container.innerHTML = `<p class="hint">${label} · ${start} 至 ${end} · 每件表内费用</p><div class="table-wrap"><table class="rate-table"><thead><tr><th>尺寸分段</th><th>发货重量 / 加收规则</th><th>低于 $10（符合低价资格）</th><th>$10–$50</th><th>高于 $50</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
+
+function calculateFba() {
+  const error = document.getElementById('fba-error');
+  const out = document.getElementById('fba-results');
+  out.classList.remove('visible');
+  const date = document.getElementById('fba-date').value;
+  const period = fbaPeriod(date);
+  const category = document.getElementById('fba-category').value;
+  const feeCategory = document.getElementById('fba-fee-category').value;
+  const price = fbaNumber('fba-price');
+  const actual = fbaNumber('fba-weight');
+  const dimensions = ['fba-d1','fba-d2','fba-d3'].map(fbaNumber);
+  const override = fbaNumber('fba-dim-override');
+  if (!period || !Number.isFinite(price) || price < 0 || ![actual,...dimensions].every(x => Number.isFinite(x) && x > 0) || override <= 0) {
+    error.textContent = '请选择支持范围内的发货日期，并填写售价、重量和三个包装尺寸。';
+    return;
+  }
+  const m = measureForDate(dimensions, actual, date, override);
+  if (m.ambiguous) {
+    error.textContent = '旧费率下，体积重量超过 150 磅且商品重量不超过 150 磅时，请以卖家平台适用费率为准。';
+    return;
+  }
+  error.textContent = '';
+
+  const column = fbaPriceIndex(price, period, feeCategory);
+  const rate = fbaCharge(period, category, m.section, m.index, m.ship, column);
+  const hasLithium = document.getElementById('fba-lithium').checked;
+  const {lithium, fuel, total} = fulfillmentAddons(rate.fee, hasLithium, date >= '2026-04-17');
+  const tier = sizeTierName(m, date);
+  const referenceDate = period === 'regular2027' ? '2026-10-14' : '2027-01-15';
+  const referencePeriod = fbaPeriod(referenceDate);
+  const reference = measureForDate(dimensions, actual, referenceDate, override);
+  const referenceRate = reference.ambiguous ? null : fbaCharge(referencePeriod, category, reference.section, reference.index, reference.ship, fbaPriceIndex(price, referencePeriod, feeCategory));
+  const delta = referenceRate && rate.fee - referenceRate.fee;
+  const comparison = referenceRate ? `<p>${referencePeriod === 'regular2027' ? '2027 非旺季' : '2026 非旺季'}对照：${sizeTierName(reference, referenceDate)}，表内配送费 ${fbaMoney(referenceRate.fee)}。当前费率相差 ${delta >= 0 ? '+' : '−'}${fbaMoney(Math.abs(delta))}。</p>` : '';
+  const columnLabel = price < 10 && column === 1 ? '低价资格排除，按 $10～$50 档' : ['低于 $10','$10～$50（含边界）','高于 $50'][column];
+  const handling = m.flat || m.overhang ? `可能另收${[m.flat && '扁平商品',m.overhang && '外伸商品'].filter(Boolean).join('及')}处理费。` : m.special ? '可能另收特大号处理费。' : '';
+  out.innerHTML = `${unitResultLine('fba', dimensions, m.ship)}
+    <div class="feature"><div><span class="label">预计 FBA 配送费</span><strong>${fbaMoney(total)}</strong><p>${date} · ${tier}</p></div>
+    <div><span class="label">表内配送费</span><strong>${fbaMoney(rate.fee)}</strong><p>${columnLabel}</p></div></div>
+    <div class="metrics"><div class="metric"><span>表格基础费</span><b>${fbaMoney(rate.base)}</b></div>
+    <div class="metric"><span>重量增量费</span><b>${fbaMoney(rate.extra)}</b></div>
+    <div class="metric"><span>锂电池附加费</span><b>${fbaMoney(lithium)}</b></div>
+    <div class="metric"><span>燃油和物流附加费</span><b>${fbaMoney(fuel)}</b></div>
+    <div class="metric"><span>发货重量</span><b>${fmt(m.ship)} 磅</b></div></div>
+    <div class="trace"><p>${rate.formula}。</p>${comparison}${handling ? `<p>${handling}</p>` : ''}</div>`;
+  out.classList.add('visible');
+  renderFbaTable(`${m.section}-${m.index}`);
+}
