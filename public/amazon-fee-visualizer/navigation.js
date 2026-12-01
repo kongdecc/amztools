@@ -61,7 +61,8 @@ function render() {
   document.getElementById('sectionStatus').textContent = status;
   content.innerHTML = html();
   if (selected === 'storage' || selected === 'aged') {
-    content.insertAdjacentHTML('afterbegin', `<div class="notice">自 2027 年 2 月 1 日起，美国站将月度仓储费和超龄库存附加费合并为统一月度仓储费。${feeSource('GVZX6EAEL2KZ3SGA','查看新的统一月度仓储费率')}</div>`);
+    content.insertAdjacentHTML('afterbegin', '<div class="notice">自 2027 年 2 月 1 日起改收统一月度仓储费。新费率和计算示例见本板块下方。</div>');
+    content.insertAdjacentHTML('beforeend', unifiedStorageRulesHTML());
   }
   renderNav();
   init();

@@ -36,6 +36,21 @@ function returnsRate(m, apparel, isNew) {
   return roundFee(base + Math.ceil((m.ship - 3) * (apparel ? 2 : 4) - 1e-9) * (apparel ? .10 : .05));
 }
 
+function returnsRateTable() {
+  const {apparel, other} = RETURN_STANDARD_RATES;
+  const rows = [
+    ...FBA_SMALL_LABELS.map((range,i) => ['小号标准尺寸',range,fbaMoney(apparel.small[i]),fbaMoney(other.small[i])]),
+    ...FBA_LARGE_LABELS.slice(0,-1).map((range,i) => ['大号标准尺寸',range,fbaMoney(apparel.large[i]),fbaMoney(other.large[i])]),
+    ['大号标准尺寸','>3～20 磅', '$3.89 + 超出首重 3 磅每半磅 $0.10', '$5.00 + 超出首重 3 磅每 4 盎司 $0.05'],
+  ];
+  const groups = ['四个大件分段','小型超大件','中型超大件','大型、长型及轻型特殊超大件','重型特殊超大件'];
+  RETURN_BULKY_RATES.forEach(([base, first, increment], index) => {
+    const fee = `${fbaMoney(base)} + 超出首重 ${first} 磅每磅 ${fbaMoney(increment)}`;
+    rows.push([groups[index], ['≤50 磅','≤50 磅','≤70 磅','≤150 磅','>150 磅'][index], fee, fee]);
+  });
+  return feeTable(['2027 尺寸分段','发货重量','服装和鞋靴 / 件','其他商品 / 超阈值退货件'], rows);
+}
+
 function returnsHTML() {
   const categories = [['custom','手动输入'], ...Object.entries(RETURN_THRESHOLDS).map(
     ([key, threshold]) => [key,`${REFERRAL_RATES[key]?.[0] ?? 'Amazon Explore'} · ${threshold}%`],
@@ -50,10 +65,12 @@ function returnsHTML() {
     ${feeField('returns-threshold','卖家平台适用退货率阈值 · %')}</div>`
     + sizeInputFields('returns');
   return `<h3>FBA 退货处理费</h3><p class="card-intro muted">按发货日期选择尺寸规则，再按计费退货件数估算处理费。</p>
-    ${feeForm('returns',fields)}<details><summary>生效日期、计费与豁免</summary>
+    ${feeForm('returns',fields)}<details open><summary>生效日期、计费与豁免</summary>
     <p>服装和鞋靴逐件收费，2027 年 1 月 15 日起使用新尺寸分段。其他商品自 2027 年 2 月 1 日起使用新分段，且只对超过分类退货率阈值的退货件收费。发货月及其后两个月的退货归入发货月。</p>
     <p>其他商品当月发货少于 25 件时豁免。计算时将发货件数乘以阈值后向下取整，作为未超出阈值的件数。符合新品入仓优惠的退货也可能豁免。参考阈值可能按季度调整，可按卖家平台 FBA 退货页面的实际阈值修改。</p></details>
-    ${feeSource('GZGEQLTM3RZXUV6T','亚马逊退货率阈值与费率表')}`;
+    <details><summary>2027 退货处理每件费率</summary>${returnsRateTable()}</details>
+    <details><summary>其他商品的分类退货率阈值</summary><p>以下为当前参考阈值。计算器允许将其改成账单适用的阈值。</p>
+      ${feeTable(['费用分类','退货率阈值'],categories.slice(1).map(([key]) => [REFERRAL_RATES[key]?.[0] ?? 'Amazon Explore',`${RETURN_THRESHOLDS[key]}%`]))}</details>`;
 }
 
 function initReturns() {

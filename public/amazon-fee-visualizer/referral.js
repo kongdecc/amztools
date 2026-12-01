@@ -59,6 +59,19 @@ function referralFee(key, date, total) {
   return {name, minimum, percentFee:roundFee(percentFee), fee:roundFee(Math.max(minimum,percentFee))};
 }
 
+function referralRateTable() {
+  const rows = Object.values(REFERRAL_RATES).map(([name, rule, minimum = .30, kind]) => {
+    const rate = typeof rule === 'number' ? `${rule}%` : rule.map(([upper, percent], index) => {
+      const lower = index ? rule[index - 1][0] : 0;
+      const range = upper === Infinity ? `超过 ${fbaMoney(lower)}`
+        : index ? `超过 ${fbaMoney(lower)} 至 ${fbaMoney(upper)}` : `不超过 ${fbaMoney(upper)}`;
+      return `${range}${kind === 'marginal' ? '的部分' : ''}按 ${percent}%`;
+    }).join('；');
+    return [name, rate, minimum ? fbaMoney(minimum) : '无'];
+  });
+  return feeTable(['费用分类','标准销售佣金率','每件最低佣金'],rows);
+}
+
 function referralHTML() {
   const fields = feeField('referral-category','亚马逊费用分类',{options:Object.entries(REFERRAL_RATES).map(([key,[name]]) => [key,name])})
     + feeField('referral-date','商品发货日期',{type:'date',value:localTodayISO()})
@@ -69,8 +82,9 @@ function referralHTML() {
     ${feeForm('referral',fields)}
     <details><summary>分类、最低佣金与 3D 打印机变更</summary>
     <p>总销售价格包含商品价格、买家支付的运费和礼品包装费，排除亚马逊税务计算服务计算的税费。百分比佣金和分类最低佣金取较高值。</p>
-    <p>2026 年 11 月 5 日起，3D 打印机前 $200 按 12%，超出部分按 5%。平台费用分类可通过费用预览报告确认。此处按标准佣金计算，活动或计划优惠以卖家平台为准。</p></details>
-    ${feeSource('GTG4BAWSY39Z98Z3','亚马逊销售佣金费率表')}`;
+    <p>2026 年 11 月 5 日起，3D 打印机前 $200 按 12%，超出部分按 5%。例如总售价 $500 时，标准佣金为 $24 + $15 = $39。此前按商业、工业与科学品的 12% 计费。</p>
+    <p>表中“部分”表示每个金额区间分别计费。按总价分档的分类则以总价所在档的费率计算全部金额。实际费用分类可在费用预览报告确认。</p></details>
+    <details><summary>各分类标准佣金费率表</summary>${referralRateTable()}</details>`;
 }
 
 function initReferral() {

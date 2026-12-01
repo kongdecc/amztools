@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-const modules = ['fee-form','fba-data','fba','size-2027','lowstock','inbound','remote','returns','awd','promotions','referral'];
+const modules = ['fee-form','fba-data','fba','size-2027','lowstock','inbound','remote','returns','awd','promotions','referral','extra','storage'];
 const context = vm.createContext({});
 for (const name of modules) {
   vm.runInContext(readFileSync(`public/amazon-fee-visualizer/${name}.js`, 'utf8'), context, {filename:`${name}.js`});
@@ -64,4 +64,16 @@ test('AWD, promotions and referral calculations match published examples', () =>
   assert.equal(evaluate("referralFee('printer','2026-11-04',500).fee"), 60);
   assert.equal(evaluate("referralFee('printer','2026-11-05',500).fee"), 39);
   assert.equal(evaluate("referralFee('watch','2027-01-15',7000).fee"), 405);
+});
+
+test('oversize handling uses the inline rate card and allows explicit overrides', () => {
+  const fees = evaluate("extra2027Estimate(measureForDate([70,44,3],50,'2027-01-15'))");
+  assert.equal(fees.flat, 10.48);
+  assert.equal(fees.overhang, 3.45);
+  const override = evaluate("extra2027Estimate(measureForDate([70,44,3],50,'2027-01-15'),0,4)");
+  assert.equal(override.flat, 0);
+  assert.equal(override.overhang, 4);
+  const normal = evaluate("extra2027Estimate(measureForDate([37,25,3],10,'2027-01-15'))");
+  assert.equal(normal.flat, 0);
+  assert.equal(normal.overhang, 0);
 });

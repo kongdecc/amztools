@@ -20,6 +20,17 @@ function promoEstimate(id, values) {
   return {upfront:roundFee(upfront), variable:roundFee(Math.min(cap, values.sales * percent / 100))};
 }
 
+function promoRulesTable(id) {
+  const peak = ['2026 Prime 会员日示例','$100 / 次','折后销售额的 1.5%，最高 $5,000'];
+  const rows = {
+    deal: [['非旺季','$70 / 天','折后销售额的 1%，最高 $2,000'], peak],
+    discount: [['非旺季','$0','$0'], peak],
+    coupon: [['每张优惠券','$5','兑换后销售额的 2.5%，最高 $2,000']],
+    buyxy: [['2027-01-15 起创建并上线的活动','$5 / 次','折后销售额的 2%，最高 $2,000']],
+  };
+  return feeTable(['适用活动','预付费用','可变费用'],rows[id]);
+}
+
 function promoHTML(id) {
   const rule = PROMO_RULES[id];
   const seasonal = id === 'deal' || id === 'discount';
@@ -33,14 +44,12 @@ function promoHTML(id) {
       ${feeField(`${id}-percent`,'可变费率 · %')}
       ${feeField(`${id}-cap`,'可变费上限 · 美元')}</div>` : '');
   return `<h3>${rule.name}费用</h3><p class="card-intro muted">${rule.intro}</p>${feeForm(id,fields)}
-    <details><summary>费用构成与结算</summary><p>${rule.billing}</p>
-    ${seasonal ? '<p>2026 年 Prime 会员日示例为每次 $100，另加折后销售额的 1.5%，可变费用上限 $5,000。其他活动请按创建页面显示的费率填写。</p>' : ''}
-    ${id === 'deal' ? '<p>非旺季为 $70/天，另加折后销售额的 1%，可变费用最高 $2,000。</p>' : ''}
+    <details open><summary>费用构成与结算</summary>${promoRulesTable(id)}<p>${rule.billing}</p>
+    ${seasonal ? '<p>不同旺季活动可能费率不同，可选“其他旺季活动”后填入该活动适用的费率与上限。</p>' : ''}
     <p>开始前取消通常免收费用。活动开始后即使销售额为零，也可能产生预付费。</p>
     ${id === 'coupon' ? '<p>优惠券选择当天开始可能立即收取预付费。活动期间全部商品信息停用可获豁免。</p>' : ''}
     ${id === 'buyxy' ? '<p>2027 年 1 月 15 日之前创建的促销免收这两项费用。活动期间全部商品信息停用也可获豁免。</p>' : ''}
-    <p>各促销类型分别计费。2027 年 2 月新账期实行前，原应在 2027 年 1 月收取的促销费用移至 2 月首个账期。</p></details>
-    ${id === 'buyxy' ? feeSource('GWEBSGYZT6XGYNYL','亚马逊买 X 赠 Y 费用规则') : feeSource('G201411300','亚马逊 2027 促销收费与账期变更')}`;
+    <p>各促销类型分别计费。2027 年 2 月新账期实行前，原应在 2027 年 1 月收取的促销费用移至 2 月首个账期。</p></details>`;
 }
 
 function initPromo(id) {

@@ -48,10 +48,6 @@ function feeResult(label, amount, explanation = '', breakdown = []) {
     ${breakdown.length ? `<div class="metrics">${breakdown.map(([name, value]) => `<div class="metric"><span>${name}</span><b>${value}</b></div>`).join('')}</div>` : ''}`;
 }
 
-function feeSource(id, label) {
-  return `<p class="hint"><a href="https://sellercentral.amazon.com/help/hub/reference/external/${id}" target="_blank" rel="noopener">${label}</a></p>`;
-}
-
 function roundFee(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }

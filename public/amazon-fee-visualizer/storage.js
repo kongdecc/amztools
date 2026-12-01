@@ -7,3 +7,26 @@ function storageTables(){const baseRows=[['非危险品标准尺寸',.78,2.40],[
 function storageEstimate(month,tier,haz,qty,volume,weeks,oldQty,qualified){const key=haz?(tier==='standard'?'hazStandard':'hazBulky'):tier,baseRate=STORAGE_BASE[key][month>=10?'peak':'off'],base=Math.round(qty*volume*baseRate*100)/100;let utilRate=0;if(!haz&&qualified&&weeks>22){const index=STORAGE_UTIL_LIMITS.findIndex(limit=>weeks<=limit);utilRate=(tier==='standard'?STORAGE_UTIL_STANDARD:STORAGE_UTIL_BULKY)[index];}const surcharge=Math.round(oldQty*volume*utilRate*100)/100;return{baseRate,utilRate,base,surcharge,total:Math.round((base+surcharge)*100)/100};}
 function initStorage(){const month=document.getElementById('storage-month'),season=document.getElementById('storage-season'),currentMonth=new Date().getMonth()+1;month.value=String(currentMonth);season.value=currentMonth>=10?'peak':'off';season.addEventListener('change',()=>{month.value=String(season.value==='peak'?(currentMonth>=10?currentMonth:10):(currentMonth<=9?currentMonth:9));month.dispatchEvent(new Event('input',{bubbles:true}));});month.addEventListener('input',()=>{season.value=Number(month.value)>=10?'peak':'off';});document.getElementById('storage-calculate').addEventListener('click',calculateStorage);document.querySelectorAll('#content input,#content select').forEach(el=>el.addEventListener('input',()=>document.getElementById('storage-results').classList.remove('visible')));storageTables();}
 function calculateStorage(){const month=Number(document.getElementById('storage-month').value),tier=document.getElementById('storage-tier').value,haz=document.getElementById('storage-haz').value==='yes',qualified=document.getElementById('storage-qualified').value==='yes',ids=['storage-qty','storage-volume','storage-weeks','storage-oldqty'],values=ids.map(id=>{const s=document.getElementById(id).value.trim();return s===''?NaN:Number(s)}),error=document.getElementById('storage-error'),out=document.getElementById('storage-results');if(values.some(x=>!Number.isFinite(x)||x<0)||values[1]===0||values[3]>values[0]){error.textContent='请填写非负数；单件体积须大于 0，超过 30 天的库存不得超过月平均库存。';out.classList.remove('visible');return;}error.textContent='';const [qty,volume,weeks,oldQty]=values,result=storageEstimate(month,tier,haz,qty,volume,weeks,oldQty,qualified);out.innerHTML=`<div class="feature"><div><span class="label">预计月度仓储费</span><strong>${fbaMoney(result.total)}</strong><p>${month} 月 · ${haz?'危险品':'非危险品'} · ${tier==='standard'?'标准尺寸':'大件'}</p></div></div><div class="metrics"><div class="metric"><span>基本仓储费</span><b>${fbaMoney(result.base)}</b><br><small>${fbaMoney(result.baseRate)}/立方英尺</small></div><div class="metric"><span>仓储利用率附加费</span><b>${fbaMoney(result.surcharge)}</b><br><small>${fbaMoney(result.utilRate)}/立方英尺</small></div><div class="metric"><span>月平均占用体积</span><b>${fmt(qty*volume)} <small>立方英尺</small></b></div></div><div class="trace">基本费：${fmt(qty)} × ${fmt(volume,4)} × ${fbaMoney(result.baseRate)} = ${fbaMoney(result.base)}。附加费：${fmt(oldQty)} × ${fmt(volume,4)} × ${fbaMoney(result.utilRate)} = ${fbaMoney(result.surcharge)}。</div>`;out.classList.add('visible');}
+// United States unified monthly storage fee, effective February 1, 2027.
+// https://sellercentral.amazon.com/help/hub/reference/external/GVZX6EAEL2KZ3SGA
+function unifiedStorageRulesHTML() {
+  return `<details><summary>2027 年 2 月 1 日起统一月度仓储费</summary>
+    <p>统一费用按 FNSKU 在月末评估，通常在次月 7～15 日扣款。将每个库龄档的日均库存件数乘以单件包装体积，得到该档日均占用体积，再分别乘以该档费率并相加。</p>
+    <p>下表为 1～9 月基础费率，金额单位为美元。服装、鞋靴、箱包、珠宝首饰及钟表在 181～270 天档使用优惠费率。</p>
+    ${feeTable(['库龄','标准尺寸 / 立方英尺','大件及超大件 / 立方英尺','指定分类优惠'],[
+      ['0～180 天','$0.78','$0.56','同基础档'],
+      ['181～270 天','$2.78','$2.56','标准 $1.78，大件及超大件 $1.56'],
+      ['271～365 天','$6.68','$6.46','同基础档'],
+      ['366～455 天','$7.68，或 $0.78 加每件 $0.30','$7.46，或 $0.56 加每件 $0.30','两种计费金额取较高值'],
+      ['456 天及以上','$8.68，或 $0.78 加每件 $0.35','$8.46，或 $0.56 加每件 $0.35','两种计费金额取较高值'],
+    ])}
+    ${feeTable(['每立方英尺附加费','标准尺寸','大件及超大件'],[
+      ['10～12 月旺季加收','$1.62','$0.84'],
+      ['危险品 · 1～9 月加收','$0.21','$0.22'],
+      ['危险品 · 10～12 月加收','$1.23','$1.03'],
+    ])}
+    <p>366 天及以上的按件方案为基础体积费用加每件最低费用，须与同档的纯体积收费比较。旺季和危险品附加费按适用条件另加。</p>
+    <p>符合 FBA 新品入仓优惠条件的商品可享受限时免费仓储。通过 AWD 自动补货至 FBA 的比例达到 70% 的合格 FNSKU，按 0～180 天档计费。</p>
+    <p>示例：非旺季标准尺寸商品，日均库存 80 件处于 0～180 天、20 件处于 181～270 天。若每件为 0.05 立方英尺且属于普通非危险品，月费为 $3.12 + $2.78 = $5.90。</p>
+    </details>`;
+}
