@@ -1559,15 +1559,21 @@ export default function FBACalculatorPage() {
                  <p className="text-xs text-gray-500">2027 非旺季费率适用于 1 月 15 日至 10 月 14 日。</p>
                )}
                {inputs.version === '2027' && inputs.season !== 'peak' && parseFloat(inputs.priceUSD) < 10 && (
-                 <label className="block text-xs text-gray-500">
-                   低价配送费用分类
-                   <select className="mt-1 h-9 w-full rounded-md border border-gray-300 px-3 text-sm"
+                 <div className="space-y-1">
+                   <label htmlFor="delivery-fee-category" className="block text-xs text-gray-500">低价配送费用分类</label>
+                   <select id="delivery-fee-category" aria-describedby="delivery-fee-category-help"
+                     className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm"
                      value={inputs.deliveryFeeCategory ?? 'auto'} onChange={e => updateInput('deliveryFeeCategory', e.target.value)}>
                      <option value="auto">沿用利润计算的费用分类</option>
                      <option value="eligible">其他符合低价资格的分类</option>
                      {Object.entries(DELIVERY_LOW_PRICE_EXCLUSIONS).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
                    </select>
-                 </label>
+                   <div id="delivery-fee-category-help" className="space-y-1 text-xs leading-relaxed text-gray-600">
+                     <p><strong>沿用利润计算的费用分类</strong>会读取右侧已选的类目。命中下拉框所列的五个类目时，配送费按 $10～$50 档计算。</p>
+                     <p><strong>其他符合低价资格的分类</strong>会按低于 $10 的配送费档计算，适合确认商品属于这五类以外的情况。</p>
+                     <p>如果右侧佣金选了「自定义」，请在这里按实际商品类目选择。这里的选择只影响配送费档位。</p>
+                   </div>
+                 </div>
                )}
              </div>
 
