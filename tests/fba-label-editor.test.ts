@@ -28,7 +28,11 @@ for (const [selection, selectedPages] of [
     const label = 'Made in China';
     const input = sourceBytes.slice();
     const result = await addFbaLabelText(input.buffer as ArrayBuffer, {
-      text: label, fontSize: 10, x: 50, y: 100, pageSelection: selection,
+      labels: {
+        odd: { text: label, fontSize: 10, x: 50, y: 80 },
+        even: { text: label, fontSize: 10, x: 50, y: 80 },
+      },
+      pageSelection: selection,
     });
     const exported = await PDFDocument.load(result);
 
@@ -53,9 +57,55 @@ test('a one-page PDF has no even page to label', async () => {
   source.addPage([300, 200]);
   const bytes = await source.save();
   const result = await addFbaLabelText(bytes.slice().buffer as ArrayBuffer, {
-    text: 'Made in China', fontSize: 10, x: 50, y: 100, pageSelection: 'even',
+    labels: {
+      odd: { text: 'Made in China', fontSize: 10, x: 50, y: 80 },
+      even: { text: 'Made in China', fontSize: 10, x: 50, y: 80 },
+    },
+    pageSelection: 'even',
   });
   const exported = await PDFDocument.load(result);
   assert.equal(exported.getPageCount(), 1);
   assert.equal(pageContent(exported, 0), '');
+});
+
+test('odd and even pages use independent text, font sizes and positions on every page size', async () => {
+  const source = await PDFDocument.create();
+  for (const height of [200, 400, 300, 500, 250]) source.addPage([300, height]);
+  const bytes = await source.save();
+  const labels = {
+    odd: { text: 'Odd label', fontSize: 10, x: 20, y: 40 },
+    even: { text: 'Even label', fontSize: 20, x: 90, y: 120 },
+  };
+  const result = await addFbaLabelText(bytes.slice().buffer as ArrayBuffer, { labels, pageSelection: 'all' });
+  const exported = await PDFDocument.load(result);
+  assert.equal(exported.getPageCount(), 5);
+  for (let index = 0; index < 5; index++) {
+    const content = pageContent(exported, index);
+    const expected = labels[index % 2 === 0 ? 'odd' : 'even'];
+    const other = labels[index % 2 === 0 ? 'even' : 'odd'];
+    assert.ok(content.includes(`<${Buffer.from(expected.text).toString('hex').toUpperCase()}> Tj`));
+    assert.ok(!content.includes(`<${Buffer.from(other.text).toString('hex').toUpperCase()}> Tj`));
+    const y = exported.getPage(index).getHeight() - expected.y - expected.fontSize * 0.88;
+    const matrix = content.match(/1 0 0 1 ([\d.]+) ([\d.]+) Tm/);
+    assert.ok(matrix, 'Text placement matrix exists');
+    assert.equal(Number(matrix[1]), expected.x);
+    assert.ok(Math.abs(Number(matrix[2]) - y) < 0.001, 'Placement uses this page height and its parity setting');
+    assert.match(content, new RegExp(`/${StandardFonts.HelveticaBold}-\\d+ ${expected.fontSize} Tf`));
+  }
+});
+
+test('clearing one parity label leaves those pages unchanged', async () => {
+  const source = await PDFDocument.create();
+  source.addPage([300, 200]);
+  source.addPage([300, 200]);
+  const bytes = await source.save();
+  const exported = await PDFDocument.load(await addFbaLabelText(bytes.slice().buffer as ArrayBuffer, {
+    labels: {
+      odd: { text: '', fontSize: 10, x: 10, y: 20 },
+      even: { text: 'Even only', fontSize: 10, x: 80, y: 100 },
+    },
+    pageSelection: 'all',
+  }));
+  assert.equal(pageContent(exported, 0), '');
+  assert.ok(pageContent(exported, 1).includes(Buffer.from('Even only').toString('hex').toUpperCase()));
 });

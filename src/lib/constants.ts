@@ -124,7 +124,7 @@ export const DEFAULT_TOOLS = [
   { key: 'freight-rate-radar', title: '\u5934\u7a0b\u6bd4\u4ef7\u5de5\u5177', desc: '\u4e0a\u4f20\u8d27\u4ee3 Excel \u62a5\u4ef7\u8868\uff0c\u6309 FBA \u4ed3\u5e93\u3001\u91cd\u91cf\u3001\u7a0e\u522b\u548c\u65f6\u6548\u5feb\u901f\u7b5b\u9009\u6700\u4f4e\u5934\u7a0b\u62a5\u4ef7', status: '\u542f\u7528', views: 0, color: 'teal', order: 301, category: 'shipping-logistics', href: '/freight-rate-radar/index.html', isExternal: true },
   { key: 'freight-invoice-studio', title: '货代发票工作台', desc: '维护产品资料与货代模板，支持字段映射、Excel 预览编辑、导出历史和完整备份恢复', status: '启用', views: 0, color: 'indigo', order: 302, category: 'shipping-logistics', href: '/freight-invoice/index.html', isExternal: true },
   { key: 'amazon-label-sorter', title: 'Amazon 箱唛按 SKU 归集工具', desc: '把多个 FBA / AWD 标签 PDF 按 SKU 跨仓归集，生成独立 PDF 并打包下载，全程在浏览器本地处理', status: '启用', views: 0, color: 'orange', order: 303, category: 'shipping-logistics', href: '/amazon-label-sorter/index.html', isExternal: true },
-  { key: 'fba-label-editor', title: 'FBA标签编辑器', desc: '在线编辑FBA标签PDF，支持添加文字（如批量添加Made in China）、手动拖拽调整位置和大小，可选择全部页、奇数页或偶数页', status: '启用', views: 0, color: 'red', order: 304, category: 'shipping-logistics' },
+  { key: 'fba-label-editor', title: 'FBA标签编辑器', desc: '在线编辑FBA标签PDF，支持奇偶页双页预览、分别设置文字和拖拽位置，可选择全部页、奇数页或偶数页', status: '启用', views: 0, color: 'red', order: 304, category: 'shipping-logistics' },
   { key: 'fba-warehouses', title: 'FBA仓库查询', desc: '查询FBA仓库地址、邮编等信息，支持国家、地区筛选和偏远地区查询', status: '启用', views: 0, color: 'indigo', order: 305, category: 'shipping-logistics' },
 
   { key: 'delivery', title: '美国站配送费计算', desc: '按 2025–2027 费率计算美国站 FBA 配送费', status: '启用', views: 0, color: 'orange', order: 401, category: 'fees-inventory' },
