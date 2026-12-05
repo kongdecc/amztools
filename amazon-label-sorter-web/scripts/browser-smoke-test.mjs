@@ -1,4 +1,6 @@
 // Usage: node scripts/browser-smoke-test.mjs <debug-port> <download-dir> <pdf> [pdf...]
+import fs from 'node:fs/promises';
+import path from 'node:path';
 const [port, downloadPath, ...files] = process.argv.slice(2);
 if (!port || !downloadPath || files.length === 0) throw new Error('Missing debug port, download directory or PDF paths.');
 
@@ -60,9 +62,17 @@ await evaluate(`document.querySelector('#scanBtn').click()`);
 await waitUntil(`!document.querySelector('#result').hidden && !document.querySelector('#generateBtn').hidden && !document.querySelector('#generateBtn').disabled`);
 const preview = await evaluate(`document.querySelector('#result').innerText`);
 console.log(preview.replace(/\n+/g, ' | '));
+// Capture the generated ZIP even when the browser's download policy blocks saving.
+await evaluate(`(() => { const original = URL.createObjectURL; URL.createObjectURL = function(blob) { window.__testZip = blob; return original.call(this, blob); }; })()`);
 
 await evaluate(`document.querySelector('#preserveSourceFiles').checked = ${process.env.PRESERVE_SOURCE_FILES === '1'}; document.querySelector('#removeCompany').checked = ${process.env.REMOVE_COMPANY !== '0'}; document.querySelector('#reduceShipFrom').checked = ${process.env.REDUCE_SHIP_FROM === '1'}; document.querySelector('#addMade').checked = ${process.env.ADD_MADE_IN_CHINA !== '0'}; document.querySelector('#cropForThermal').checked = ${process.env.CROP_FOR_THERMAL === '1'}; document.querySelector('#generateBtn').click()`);
 console.log(await evaluate(`['preserveSourceFiles', 'removeCompany', 'reduceShipFrom', 'addMade', 'cropForThermal'].map((id) => id + '=' + document.querySelector('#' + id).checked).join(' | ')`));
-await waitUntil(`document.querySelector('#statusText').textContent.includes('生成完成')`, 120_000);
+await waitUntil(`/生成完成|生成失败/.test(document.querySelector('#statusText').textContent)`, 120_000);
+if (await evaluate(`document.querySelector('#statusText').textContent.includes('生成失败')`)) {
+  throw new Error(await evaluate(`document.querySelector('#result').innerText`));
+}
+const base64 = await evaluate(`new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result.split(',')[1]); reader.onerror = reject; reader.readAsDataURL(window.__testZip); })`);
+await fs.mkdir(downloadPath, { recursive: true });
+await fs.writeFile(path.join(downloadPath, 'smoke-output.zip'), Buffer.from(base64, 'base64'));
 console.log('ZIP generation completed');
 socket.close();

@@ -1,7 +1,7 @@
 import './styles.css';
 import { generateZip, scanPdfs, summarizeGroups, type ScanResult } from './pdf-engine';
 
-const VERSION = 'Web v1.4.0';
+const VERSION = 'Web v1.5.0';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <div id="site-header-container">
@@ -15,7 +15,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <div class="hero-body wrap">
       <div class="hero-copy">
         <div class="tool-meta"><span class="brand-mark">SKU</span><strong>箱唛归集工具</strong><span class="version">${VERSION}</span></div>
-        <div class="eyebrow">AMAZON FBA / AWD LABEL SORTER</div>
+        <div class="eyebrow">AMAZON FBA / AWD / SEND LABEL SORTER</div>
         <h1>跨仓箱唛，<span>按 SKU 一次归好</span></h1>
         <p>上传多个仓库混排标签 PDF，自动生成每个 SKU 的跨仓合集，贴标连续作业，不再来回翻文件。</p>
       </div>
@@ -25,8 +25,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 
   <main class="wrap workspace">
     <section class="card upload-card">
-      <div class="step-head"><span class="step">01</span><div><h2>选择标签 PDF</h2><p>支持同时选择多个 FBA / AWD 标签文件</p></div></div>
-      <div class="template-scope-note"><span>!</span><p><strong>标签尺寸提示</strong>测试使用的是“每张 A4 纸一个标签”的模板，其他尺寸或排版可能不适用。</p></div>
+      <div class="step-head"><span class="step">01</span><div><h2>选择标签 PDF</h2><p>支持同时选择多个 FBA / AWD / SEND 标签文件</p></div></div>
+      <div class="template-scope-note"><span>!</span><p><strong>标签尺寸提示</strong>支持每张 A4 纸一个标签，以及 SEND 100 × 100 mm 成对模板。SEND 自动只处理奇数页，排除偶数页货代面单；无 SKU 的标签按源文件保留顺序。</p></div>
       <div id="dropzone" class="dropzone" tabindex="0">
         <div class="upload-icon">↑</div><h3>拖放 PDF 到这里</h3><p>或从电脑中选择，可多选</p>
         <button id="chooseBtn" class="button secondary" type="button">选择 PDF 文件</button>
@@ -39,7 +39,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div class="step-head"><span class="step">02</span><div><h2>处理选项</h2><p>根据出货要求自由勾选</p></div></div>
       <label class="option">
         <input id="preserveSourceFiles" type="checkbox"><span class="check"></span>
-        <span><strong>不归集，保持源文件</strong><small>每个上传 PDF 分别输出并保持原页序，仍应用下方所选处理</small></span>
+        <span><strong>不归集，保持源文件</strong><small>每个上传 PDF 分别输出并保持原页序，仍应用下方所选处理；SEND 排除偶数页货代面单</small></span>
       </label>
       <label class="option">
         <input id="removeCompany" type="checkbox"><span class="check"></span>
@@ -51,11 +51,11 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       </label>
       <label class="option">
         <input id="addMade" type="checkbox"><span class="check"></span>
-        <span><strong>添加 Made in China</strong><small>按 FBA / AWD 模板自动放到标签安全区域</small></span>
+        <span><strong>添加 Made in China</strong><small>按 FBA / AWD / SEND 模板自动放到标签安全区域</small></span>
       </label>
       <label class="option">
         <input id="cropForThermal" type="checkbox"><span class="check"></span>
-        <span><strong>裁剪为热敏纸尺寸</strong><small>按标签实际内容裁剪并居中；FBA 输出 100 × 100 mm，AWD 输出 100 × 150 mm</small></span>
+        <span><strong>裁剪为热敏纸尺寸</strong><small>按标签实际内容裁剪并居中；FBA / SEND 输出 100 × 100 mm，AWD 输出 100 × 150 mm</small></span>
       </label>
     </section>
 
@@ -209,12 +209,16 @@ scanBtn.addEventListener('click', async () => {
     const skippedHtml = scanResult.skipped.length
       ? `<div class="warning">⚠ 有 ${scanResult.skipped.length} 页未识别，${preserveSourceFiles.checked ? '将按原页保留；若同时选择热敏纸裁剪，生成会停止并提示' : '归集生成时将跳过'}。请核对后再下载。</div>`
       : '';
+    const excludedHtml = scanResult.excluded.length
+      ? `<div class="warning">SEND 模板：已排除 ${scanResult.excluded.length} 页偶数页货代面单，仅输出奇数页箱唛；无 SKU 标签按源文件保留顺序。</div>`
+      : '';
     const outputStat = preserveSourceFiles.checked
       ? `<div><strong>${selectedFiles.length}</strong><span>源文件输出</span></div>`
       : `<div><strong>${groups.length}</strong><span>归集分组</span></div>`;
     result.innerHTML = `
       <div class="stats"><div><strong>${selectedFiles.length}</strong><span>源文件</span></div><div><strong>${scanResult.pages.length}</strong><span>有效标签</span></div>${outputStat}</div>
       ${skippedHtml}
+      ${excludedHtml}
       <div class="table-wrap"><table><thead><tr><th>SKU / 类型</th><th>标签数</th><th>仓库</th><th>模板</th></tr></thead><tbody>${groups.map((group) => `<tr><td><strong>${escapeHtml(group.sku)}</strong></td><td>${group.pages}</td><td>${group.warehouses.map(escapeHtml).join('、')}</td><td>${group.templates.join(' / ')}</td></tr>`).join('')}</tbody></table></div>
     `;
     result.hidden = false;
