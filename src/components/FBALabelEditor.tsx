@@ -1,7 +1,8 @@
 'use client';
 import React, { useState, useRef, useEffect } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import { PDFDocument } from 'pdf-lib';
+import { addFbaLabelText, isLabelPage, type PageSelection } from '@/lib/fba-label-editor';
 import { Upload, ChevronLeft, ChevronRight, Download, Loader2, RotateCcw, FileText } from 'lucide-react';
 
 // Configure PDF.js worker
@@ -20,6 +21,7 @@ const FBALabelEditor = () => {
   // Editor state
   const [textInput, setTextInput] = useState('Made in China');
   const [fontSize, setFontSize] = useState(10);
+  const [pageSelection, setPageSelection] = useState<PageSelection>('all');
   const [dragPosition, setDragPosition] = useState({ x: 50, y: 100 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
@@ -28,6 +30,11 @@ const FBALabelEditor = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const dragBoxRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const selectedPageCount = pageSelection === 'all'
+    ? totalPages
+    : pageSelection === 'odd' ? Math.ceil(totalPages / 2) : Math.floor(totalPages / 2);
+  const currentPageSelected = isLabelPage(currentPage, pageSelection);
 
   const handleReset = () => {
     setPdfDocProxy(null);
@@ -40,6 +47,7 @@ const FBALabelEditor = () => {
     setIsProcessing(false);
     setTextInput('Made in China');
     setFontSize(10);
+    setPageSelection('all');
     setDragPosition({ x: 50, y: 100 });
     setIsDragging(false);
     setDragStart({ x: 0, y: 0 });
@@ -164,30 +172,22 @@ const FBALabelEditor = () => {
   }, [isDragging, dragStart]);
 
   const handleDownload = async () => {
-    if (!rawPdfBytes) return;
+    if (!rawPdfBytes || selectedPageCount === 0) return;
     setIsProcessing(true);
 
     try {
-      const pdfDoc = await PDFDocument.load(rawPdfBytes);
-      const helveticaFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-      const pages = pdfDoc.getPages();
-
       const ratio = canvasRef.current!.width / pdfPageSize.width;
       const pdfX = dragPosition.x / ratio;
       // PDF coordinates start from bottom-left
       const pdfY = pdfPageSize.height - (dragPosition.y / ratio) - (fontSize * 0.88);
 
-      pages.forEach(page => {
-        page.drawText(textInput, {
-          x: pdfX,
-          y: pdfY,
-          size: fontSize,
-          font: helveticaFont,
-          color: rgb(0, 0, 0),
-        });
+      const bytes = await addFbaLabelText(rawPdfBytes, {
+        text: textInput,
+        fontSize,
+        x: pdfX,
+        y: pdfY,
+        pageSelection,
       });
-
-      const bytes = await pdfDoc.save();
       const blob = new Blob([bytes as any], { type: 'application/pdf' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
@@ -236,7 +236,7 @@ const FBALabelEditor = () => {
 
           <div className="h-8 w-px bg-gray-300 hidden md:block"></div>
 
-          <div className="flex items-center gap-4 bg-gray-50 p-2 rounded-lg border border-gray-200 shadow-inner">
+          <div className="flex flex-wrap items-center gap-4 bg-gray-50 p-2 rounded-lg border border-gray-200 shadow-inner">
             <div className="flex flex-col gap-1">
               <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">文字内容</label>
               <input 
@@ -273,9 +273,23 @@ const FBALabelEditor = () => {
 
           <div className="h-8 w-px bg-gray-300 hidden md:block"></div>
 
+          <div className="flex flex-col gap-1">
+            <label htmlFor="fba-page-selection" className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">添加范围</label>
+            <select
+              id="fba-page-selection"
+              value={pageSelection}
+              onChange={(e) => setPageSelection(e.target.value as PageSelection)}
+              className="border border-gray-300 rounded px-2 py-1 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+            >
+              <option value="all">全部页</option>
+              <option value="odd">仅奇数页（1、3、5…）</option>
+              <option value="even">仅偶数页（2、4、6…）</option>
+            </select>
+          </div>
+
           <button 
             onClick={handleDownload}
-            disabled={!rawPdfBytes || isProcessing}
+            disabled={!rawPdfBytes || isProcessing || selectedPageCount === 0}
             className="bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 px-6 rounded-lg shadow-sm hover:shadow-md transition flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
           >
             {isProcessing ? <Loader2 className="animate-spin" size={18} /> : <Download size={18} />}
@@ -284,10 +298,16 @@ const FBALabelEditor = () => {
         </div>
         
         {pdfPageSize.width > 0 && (
-          <div className="text-xs text-gray-500 mt-3 text-center flex items-center justify-center gap-4">
+          <div className="text-xs text-gray-500 mt-3 text-center flex flex-wrap items-center justify-center gap-4">
             <span className="bg-gray-100 px-2 py-1 rounded">页面尺寸: <span className="font-mono text-gray-800">
               {Math.round(pdfPageSize.width * 0.3527)}mm x {Math.round(pdfPageSize.height * 0.3527)}mm
             </span></span>
+            <span role="status">
+              {selectedPageCount === 0
+                ? '当前文件没有偶数页，请选择其他添加范围'
+                : `将为 ${selectedPageCount} 页添加文字（页码从 1 开始）`}
+              {!currentPageSelected && selectedPageCount > 0 && '；当前预览页不添加文字'}
+            </span>
             
             {pdfDocProxy && (
               <div className="flex items-center gap-2">
@@ -337,7 +357,7 @@ const FBALabelEditor = () => {
             className="inline-block relative bg-white shadow-lg border border-gray-400 text-left"
           >
             <canvas ref={canvasRef} className="block" />
-            <div
+            {currentPageSelected && <div
               ref={dragBoxRef}
               onMouseDown={handleMouseDown}
               className={`absolute border-2 border-dashed border-red-600 p-0.5 whitespace-nowrap leading-none select-none font-bold text-black font-sans cursor-grab ${isDragging ? 'cursor-grabbing border-solid' : ''}`}
@@ -349,7 +369,7 @@ const FBALabelEditor = () => {
               }}
             >
               {textInput}
-            </div>
+            </div>}
           </div>
         )}
       </div>

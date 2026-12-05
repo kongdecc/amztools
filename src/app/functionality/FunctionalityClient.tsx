@@ -74,7 +74,7 @@ export default function FunctionalityClient({ initialNavItems, initialModules, i
   }
 
   const descOverride: Record<string, string> = {
-    'fba-label-editor': '在线编辑FBA标签PDF，支持添加文字（如批量添加Made in China)、手动拖拽调整位置和大小，自动应用到所有页面'
+    'fba-label-editor': '在线编辑FBA标签PDF，支持添加文字（如批量添加Made in China）、手动拖拽调整位置和大小，可选择全部页、奇数页或偶数页'
   }
 
   const allModules = modules
