@@ -37,7 +37,7 @@ export interface LabelPage {
   madeInChinaPresent: boolean;
   fbaCodeBox?: { y: number; height: number };
   detailBaselineY?: number;
-  shipFrom?: { x: number; y: number; headingWidth: number; bottomY: number };
+  shipFrom?: { x: number; y: number; headingWidth: number; bottomY: number; leftX?: number };
   shipFromCompany?: { x: number; y: number };
   shipFromAlreadyReduced?: boolean;
   companyLines?: Array<{ x: number; y: number; width: number }>;
@@ -48,7 +48,7 @@ export interface ScanResult {
   sources: SourcePdf[];
   pages: LabelPage[];
   skipped: Array<{ sourceName: string; page: number; reason: string }>;
-  excluded: Array<{ sourceName: string; page: number; reason: string }>;
+  carrierPages: Array<{ sourceName: string; page: number }>;
 }
 
 export interface GroupSummary {
@@ -161,7 +161,7 @@ export async function scanPdfs(files: File[], onProgress?: GenerateOptions['onPr
   const sources: SourcePdf[] = [];
   const pages: LabelPage[] = [];
   const skipped: ScanResult['skipped'] = [];
-  const excluded: ScanResult['excluded'] = [];
+  const carrierPages: ScanResult['carrierPages'] = [];
   let processed = 0;
 
   for (let sourceIndex = 0; sourceIndex < files.length; sourceIndex += 1) {
@@ -176,7 +176,7 @@ export async function scanPdfs(files: File[], onProgress?: GenerateOptions['onPr
       standardFontDataUrl: `${assetBase}standard_fonts/`,
     });
     const doc = await task.promise;
-    // Confirm the entire alternating layout before excluding any carrier pages.
+    // Confirm the alternating layout so carrier pages stay paired with their box labels.
     let sendPaired = doc.numPages >= 2 && doc.numPages % 2 === 0;
     for (let index = 0; index < doc.numPages; index += 1) {
       if (!sendPaired) break;
@@ -195,7 +195,7 @@ export async function scanPdfs(files: File[], onProgress?: GenerateOptions['onPr
 
     for (let pageIndex = 0; pageIndex < doc.numPages; pageIndex += 1) {
       if (sendPaired && pageIndex % 2 === 1) {
-        excluded.push({ sourceName: file.name, page: pageIndex + 1, reason: 'SEND 货代面单（偶数页），按模板规则排除' });
+        carrierPages.push({ sourceName: file.name, page: pageIndex + 1 });
         processed += 1;
         continue;
       }
@@ -228,6 +228,8 @@ export async function scanPdfs(files: File[], onProgress?: GenerateOptions['onPr
         const fbaCode = textItems.find((item) => /^FBA[A-Z0-9]{8,}$/i.test(item.text));
         const detailLabel = textItems.find((item) => /^(?:Mixed\s*SKUs?|Single\s*SKU)$/i.test(item.text));
         const shipFromHeading = textItems.find((item) => /^(?:发货地|Ship\s+from)\s*[:：]?$/i.test(item.text));
+        // In SEND the heading may be indented relative to the sender's first line.
+        const shipFromLeft = sendPaired ? (page.view[0] + page.view[2]) / 2 : (shipFromHeading?.transform[4] ?? 0) - 3;
         const shipFromAlreadyReduced = lines.some((line) => /^(?:发货地|Ship\s+from)\s*[:：]\s*(?:中国|China)$/i.test(line))
           || Boolean(shipFromHeading && textItems.some((item) => /^(?:中国|China)$/i.test(item.text)
             && Math.abs(item.transform[5] - shipFromHeading.transform[5]) < 0.6
@@ -235,13 +237,13 @@ export async function scanPdfs(files: File[], onProgress?: GenerateOptions['onPr
             && item.transform[4] <= shipFromHeading.transform[4] + shipFromHeading.width + 6));
         const shipFromCountry = shipFromHeading
           ? textItems.find((item) => /(?:中国|China)\s*$/i.test(item.text)
-            && item.transform[4] >= shipFromHeading.transform[4] - 3
+            && item.transform[4] >= shipFromLeft
             && item.transform[4] <= shipFromHeading.transform[4] + 130
             && item.transform[5] < shipFromHeading.transform[5])
           : undefined;
         const shipFromCompany = shipFromHeading && shipFromCountry
           ? textItems
-            .filter((item) => item.transform[4] >= shipFromHeading.transform[4] - 3
+            .filter((item) => item.transform[4] >= shipFromLeft
               && item.transform[4] <= shipFromHeading.transform[4] + 130
               && item.transform[5] < shipFromHeading.transform[5]
               && item.transform[5] >= shipFromCountry.transform[5])
@@ -281,6 +283,7 @@ export async function scanPdfs(files: File[], onProgress?: GenerateOptions['onPr
             y: shipFromHeading.transform[5],
             headingWidth: shipFromHeading.width,
             bottomY: shipFromCountry.transform[5],
+            leftX: shipFromLeft,
           } : undefined,
           shipFromCompany: shipFromCompany ? { x: shipFromCompany.transform[4], y: shipFromCompany.transform[5] } : undefined,
           shipFromAlreadyReduced,
@@ -294,7 +297,7 @@ export async function scanPdfs(files: File[], onProgress?: GenerateOptions['onPr
     await doc.destroy();
   }
   onProgress?.(processed, processed, `识别完成：${pages.length} 张有效标签`);
-  return { sources, pages, skipped, excluded };
+  return { sources, pages, skipped, carrierPages };
 }
 
 async function locateCropBoxes(scan: ScanResult, onProgress?: GenerateOptions['onProgress']): Promise<void> {
@@ -460,7 +463,7 @@ function reduceShipFromOperators(
   const inShipFromRegion = (match: RegExpMatchArray): boolean => {
     const x = Number(match[5]);
     const y = Number(match[6]);
-    return x >= anchor.x - 3 && x <= anchor.x + 135 && y >= anchor.bottomY - 2 && y <= anchor.y + 2;
+    return x >= (anchor.leftX ?? anchor.x - 3) && x <= anchor.x + 135 && y >= anchor.bottomY - 2 && y <= anchor.y + 2;
   };
   const headingBlock = blocks.find((match) => getTextMatrices(match[0]).some((matrix) => matrixMatchesAnchor(matrix, anchor)));
   const countryBlock = [...blocks].reverse().find((match) => (
@@ -632,8 +635,7 @@ export async function generateZip(scan: ScanResult, options: GenerateOptions): P
         title: `Amazon 标签处理 - ${source.file.name}`,
         subject: '保持源文件页序处理',
         progressName: source.file.name,
-        pages: Array.from({ length: source.pageCount }, (_, pageIndex) => ({ sourceIndex, pageIndex, label: labels.get(pageIndex) }))
-          .filter(({ pageIndex }) => !source.sendPaired || pageIndex % 2 === 0),
+        pages: Array.from({ length: source.pageCount }, (_, pageIndex) => ({ sourceIndex, pageIndex, label: labels.get(pageIndex) })),
       };
     })
     : [...groups].map(([sku, pages]) => ({
@@ -641,7 +643,15 @@ export async function generateZip(scan: ScanResult, options: GenerateOptions): P
       title: `Amazon 标签归集 - ${sku}`,
       subject: '按 SKU 或混装类型跨仓库归集',
       progressName: sku,
-      pages: pages.map((label) => ({ sourceIndex: label.sourceIndex, pageIndex: label.pageIndex, label })),
+      pages: pages.flatMap((label): Array<{ sourceIndex: number; pageIndex: number; label: LabelPage | undefined }> => {
+        const items: Array<{ sourceIndex: number; pageIndex: number; label: LabelPage | undefined }> = [
+          { sourceIndex: label.sourceIndex, pageIndex: label.pageIndex, label },
+        ];
+        if (scan.sources[label.sourceIndex].sendPaired) {
+          items.push({ sourceIndex: label.sourceIndex, pageIndex: label.pageIndex + 1, label: undefined });
+        }
+        return items;
+      }),
     }));
   const totalPages = units.reduce((sum, unit) => sum + unit.pages.length, 0);
   let done = 0;
@@ -651,7 +661,7 @@ export async function generateZip(scan: ScanResult, options: GenerateOptions): P
     const font = options.addMadeInChina ? await out.embedFont(StandardFonts.HelveticaBold) : undefined;
     out.setTitle(unit.title);
     out.setSubject(unit.subject);
-    out.setCreator('Amazon 箱唛按 SKU 归集工具 Web v1.5.1');
+    out.setCreator('Amazon 箱唛按 SKU 归集工具 Web v1.5.2');
 
     for (const item of unit.pages) {
       const sourceDoc = sourceDocs[item.sourceIndex];
@@ -682,16 +692,16 @@ export async function generateZip(scan: ScanResult, options: GenerateOptions): P
   }
 
   zipFiles['分组明细.csv'] = strToU8(buildCsv(scan.pages));
-  if (scan.excluded.length) {
-    zipFiles['已排除货代页.csv'] = strToU8('\uFEFF来源文件,原页码,原因\r\n' + scan.excluded.map((page) => (
-      [page.sourceName, page.page, page.reason].map(csvCell).join(',')
+  if (scan.carrierPages.length) {
+    zipFiles['货代配对明细.csv'] = strToU8('\uFEFF来源文件,箱唛原页码,货代原页码,处理方式\r\n' + scan.carrierPages.map((page) => (
+      [page.sourceName, page.page - 1, page.page, '原样保留，紧随对应箱唛输出'].map(csvCell).join(',')
     )).join('\r\n'));
   }
   zipFiles['使用说明.txt'] = strToU8(
-    'Amazon 箱唛按 SKU 归集工具 Web v1.5.1\r\n' +
+    'Amazon 箱唛按 SKU 归集工具 Web v1.5.2\r\n' +
       '文件均在您的浏览器本地处理，不会上传服务器。\r\n' +
       `输出模式：${options.preserveSourceFiles ? '保持源文件，不归集' : '按 SKU 归集'}。\r\n` +
-      `SEND 成对模板仅输出奇数页箱唛，已排除 ${scan.excluded.length} 页货代面单；无 SKU 标签按源文件保留顺序。\r\n` +
+      `SEND 仅处理奇数页箱唛，${scan.carrierPages.length} 页偶数页货代面单原样保留，紧随对应箱唛输出；无 SKU 标签按源文件保留顺序。\r\n` +
       `本次共处理 ${scan.sources.length} 个源文件、${scan.pages.length} 张有效标签、${groups.size} 个 SKU 分组。\r\n`,
   );
   return zipSync(zipFiles, { level: 6 });
